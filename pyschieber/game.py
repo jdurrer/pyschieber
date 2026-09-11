@@ -84,6 +84,8 @@ class Game:
         self.stiche: list[Stich] = []
         self.cards_on_table: list[PlayedCard] = []
         self.use_counting_factor = use_counting_factor
+        self._serialized_stiche: list[StichDict] = []
+        self._serialized_stiche_source: tuple[int, ...] = ()
 
     def prepare_deck(
         self, benchmark_enabled, benchmark_seed, start_player_index
@@ -201,16 +203,26 @@ class Game:
         """
         if self.trumpf is None:
             raise ValueError("trumpf must not be None.")
-        return dict(
-            stiche=[stich_dict(stich) for stich in self.stiche],
-            trumpf=self.trumpf.name,
-            geschoben=self.geschoben,
-            point_limit=self.point_limit,
-            table=[
+        stiche_source = tuple(id(stich) for stich in self.stiche)
+        if (
+            stiche_source[: len(self._serialized_stiche_source)]
+            != self._serialized_stiche_source
+        ):
+            self._serialized_stiche = []
+            self._serialized_stiche_source = ()
+        new_stiche = self.stiche[len(self._serialized_stiche) :]
+        self._serialized_stiche.extend(stich_dict(stich) for stich in new_stiche)
+        self._serialized_stiche_source = stiche_source
+        return {
+            "stiche": list(self._serialized_stiche),
+            "trumpf": self.trumpf.name,
+            "geschoben": self.geschoben,
+            "point_limit": self.point_limit,
+            "table": [
                 played_cards_dict(played_card) for played_card in self.cards_on_table
             ],
-            teams=[dict(points=team.points) for team in self.teams],
-        )
+            "teams": [{"points": team.points} for team in self.teams],
+        }
 
     def play_card(self, table_cards: list[PlayedCard], player: TypedDictPlayer) -> Card:
         """
@@ -288,8 +300,9 @@ class Game:
         """
         if player_id is None:
             raise ValueError("player_id must not be None.")
+        status = self.get_status()
         for player in self.players:
-            player.move_made(player_id, card, self.get_status())
+            player.move_made(player_id, card, status)
 
     def stich_over_information(self) -> None:
         """

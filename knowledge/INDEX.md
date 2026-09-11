@@ -12,4 +12,5 @@ Use this spoke to compound non-trivial work into durable project context.
 | File Path | Type | Status | Description |
 |---|---|---|---|
 | decisions/copilot-workflow-hooks.md | decision | accepted | Use Copilot instructions and workspace hooks for the project workflow. |
+| measurements/status-serialization.md | measurement | observed | Measure cached Game status serialization against forced re-serialization. |
 

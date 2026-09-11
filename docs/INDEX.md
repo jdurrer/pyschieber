@@ -3,6 +3,7 @@
 | File Path | Description |
 |---|---|
 | `PROJECT_TODO.md` | Development roadmap for the card-game agent, IS-MCTS, PySpiel integration, testing, and related research. |
+| `status-serialization-spec.md` | Specification for caching status history and sharing move snapshots in simulations. |
 | `agents/domain.md` | Rules for consuming domain context and architecture decision records. |
 | `agents/issue-tracker.md` | GitHub Issues workflow used by the engineering skills. |
 | `agents/triage-labels.md` | Mapping from canonical triage roles to repository labels. |
