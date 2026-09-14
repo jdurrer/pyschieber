@@ -204,7 +204,7 @@ class ISMCTSBot:
         Returns:
             tuple[int, int]: current player index as integer, information about state as integer.
         """
-        return state.current_player(), state.information_state_string()
+        return state.current_player(), state.information_state_tuple()
 
     def normalized_visited_policy(self, node: ISMCTSNode) -> list[tuple[Card, float]]:
         """Compute a probability distribution proportional to visit counts.

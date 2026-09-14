@@ -80,6 +80,23 @@ class GameState(Game):
 
         return hash(history_string)
 
+    def information_state_tuple(self) -> tuple:
+        """
+        Get a hash of the game state. Acts as a key in a lookup table.
+
+        Returns:
+            tuple: information state in tuple representation, gets hashed automatically if used as key.
+        """
+        stiche_key = tuple(
+            (stich.player.id, tuple(action.card.id for action in stich.played_cards))
+            for stich in self.stiche
+        )
+        table_key = tuple(action.card.id for action in self.cards_on_table)
+        hand_key = tuple(
+            sorted(card.id for card in self.players[self.current_player()].cards)
+        )
+        return (self.id, stiche_key, table_key, hand_key)
+
     def resample_from_infostate(self, informationset: CardDistributionSolver) -> Self:
         """
         Distribute a new set of plausible cards to each player.

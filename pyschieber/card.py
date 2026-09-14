@@ -2,17 +2,19 @@
 # Libraries
 # ----------------------------
 
-from dataclasses import dataclass
 from typing import ClassVar
 
 from pyschieber.suit import Suit
 from pyschieber.trumpf import Trumpf
 
 
-@dataclass(frozen=True, slots=True)
 class Card:
-    suit: Suit
-    value: int
+    __slots__ = ("id", "suit", "value")
+
+    def __init__(self, suit: Suit, value: int) -> None:
+        self.suit: Suit = suit
+        self.value: int = value
+        self.id: int = self.suit.value * 9 + self.value - 6
 
     names: ClassVar[dict[int, str]] = {
         6: "6",
@@ -49,7 +51,7 @@ class Card:
         return self.suit == other.suit and self.value == other.value
 
     def __hash__(self) -> int:
-        return hash((self.suit, self.value))
+        return hash(self.id)
 
     def __str__(self) -> str:
         """Returns a string representation of the card.
@@ -114,3 +116,19 @@ def from_string_to_card(card_string: str) -> Card:
     card_value: int = Card.values[value_name]
 
     return Card(suit=card_suit, value=card_value)
+
+
+def main() -> None:
+    # check id for collision / uniqueness
+    seen = set()
+    for suit in Suit:
+        for value in range(6, 15):
+            card = Card(suit, value)
+            assert card.id not in seen, f"Collision: {card.id}"
+            seen.add(card.id)
+    assert len(seen) == 4 * 9  # Should be 36 unique cards
+    print("No collisions found. All card ids complete and unique.")
+
+
+if __name__ == "__main__":
+    main()
