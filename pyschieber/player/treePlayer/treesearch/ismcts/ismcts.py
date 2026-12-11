@@ -27,15 +27,17 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyschieber.card import Card
-from pyschieber.player.treePlayer.treesearch.ismcts.evaluator import Evaluator
-from pyschieber.player.treePlayer.treesearch.ismcts.game_state import GameState
-from pyschieber.player.treePlayer.treesearch.ismcts.informationset import (
+from pyschieber.player.treePlayer.treesearch.ismcts.cpmpy_csp import (
     CardDistributionSolver,
 )
+from pyschieber.player.treePlayer.treesearch.ismcts.evaluator import Evaluator
+from pyschieber.player.treePlayer.treesearch.ismcts.game_state import GameState
 
 UNLIMITED_NUM_WORLD_SAMPLES: int = -1
 UNEXPANDED_VISIT_COUNT: int = -1
 TIE_TOLERANCE: float = 1e-5
+
+type InformationStateKey = tuple[int, object]
 
 
 class _InvalidAction:
@@ -86,7 +88,7 @@ class ChildInfo:
         prior: The prior probability assigned to this child node.
     """
 
-    def __init__(self, visits, return_sum, prior) -> None:
+    def __init__(self, visits: int, return_sum: float, prior: float) -> None:
         self.visits: int = visits
         self.return_sum: float = return_sum
         self.prior: float = prior
@@ -151,7 +153,7 @@ class ISMCTSBot:
         informationset: CardDistributionSolver,
         uct_c: float = 180,
         max_world_samples: int = UNLIMITED_NUM_WORLD_SAMPLES,
-        random_state=None,
+        random_state: np.random.RandomState | None = None,
         final_policy_type: ISMCTSFinalPolicyType = ISMCTSFinalPolicyType.MAX_VISIT_COUNT,
         allow_inconsistent_action_sets: bool = False,
         child_selection_policy: ChildSelectionPolicy = ChildSelectionPolicy.UCT,
@@ -164,7 +166,7 @@ class ISMCTSBot:
         self._max_world_samples = max_world_samples
         self._final_policy_type = final_policy_type
         self._allow_inconsistent_action_sets = allow_inconsistent_action_sets
-        self._nodes: dict[tuple[int, int], ISMCTSNode] = {}
+        self._nodes: dict[InformationStateKey, ISMCTSNode] = {}
         self._node_pool: list[ISMCTSNode] = []
         self._root_samples: list[GameState] = []
         self._random_state: np.random.RandomState = (
@@ -197,7 +199,7 @@ class ISMCTSBot:
         self._node_pool = []
         self._root_samples = []
 
-    def get_state_key(self, state: GameState) -> tuple[int, int | tuple]:
+    def get_state_key(self, state: GameState) -> InformationStateKey:
         """Return a key representing the current information state.
 
         Args:
@@ -310,7 +312,11 @@ class ISMCTSBot:
             raise ValueError("An undefined policy was received.")
 
     def _pad_policy_with_unexpanded_actions(
-        self, state: GameState, node: ISMCTSNode, policy: list[tuple[Card, float]]
+        self,
+        state: GameState,
+        node: ISMCTSNode,
+        policy: list[tuple[Card, float]],
+        legal_actions: list[Card] | None = None,
     ) -> list[tuple[Card, float]]:
         """Extend the policy to include all legal actions with zero probability if needed.
 
@@ -321,11 +327,14 @@ class ISMCTSBot:
             state (GameState): The game state whose legal actions must be covered by the policy.
             node (ISMCTSNode): The ISMCTS node associated with the state.
             policy (list[tuple[Card, float]]): The already computed base policy to extend.
+            legal_actions (list[Card] | None): Legal actions already computed for
+                the state, or None to compute them again.
 
         Returns:
             list[tuple[Card, float]]: The extended policy including missing legal actions with zero probability.
         """
-        legal_actions = state.legal_actions()
+        if legal_actions is None:
+            legal_actions = state.legal_actions()
         if len(policy) < len(legal_actions):
             policy.extend(
                 (action, 0.0)
@@ -335,7 +344,10 @@ class ISMCTSBot:
         return policy
 
     def get_final_policy(
-        self, state: GameState, node: ISMCTSNode
+        self,
+        state: GameState,
+        node: ISMCTSNode,
+        legal_actions: list[Card] | None = None,
     ) -> list[tuple[Card, float]]:
         """Compute the final action policy for a state and its corresponding search node.
 
@@ -346,6 +358,8 @@ class ISMCTSBot:
         Args:
             state (GameState): The current game state whose legal actions define the policy support.
             node (ISMCTSNode): The search node whose visit and value statistics form the base policy.
+            legal_actions (list[Card] | None): Legal actions already computed for
+                the state, or None to compute them when padding the policy.
 
         Returns:
             list[tuple[Card, float]]: A list of (action, probability) pairs representing the final policy.
@@ -353,7 +367,9 @@ class ISMCTSBot:
         assert node
 
         policy = self._compute_base_policy(node)
-        policy = self._pad_policy_with_unexpanded_actions(state, node, policy)
+        policy = self._pad_policy_with_unexpanded_actions(
+            state, node, policy, legal_actions
+        )
         return policy
 
     def resample_from_infostate(self, state: GameState) -> GameState:
@@ -410,7 +426,10 @@ class ISMCTSBot:
         Returns:
             ISMCTSNode: The newly created node associated with the given state.
         """
-        infostate_key = self.get_state_key(state)
+        return self._create_node(self.get_state_key(state))
+
+    def _create_node(self, infostate_key: InformationStateKey) -> ISMCTSNode:
+        """Create and register a node for an already-computed information key."""
         self._node_pool.append(ISMCTSNode())
         node = self._node_pool[-1]
         self._nodes[infostate_key] = node
@@ -430,9 +449,7 @@ class ISMCTSBot:
             ISMCTSNode | None: The node associated with the state's information key,
             or None if the state has not yet been added to the search tree.
         """
-        if self.get_state_key(state) in self._nodes:
-            return self._nodes[self.get_state_key(state)]
-        return None
+        return self._nodes.get(self.get_state_key(state))
 
     def lookup_or_create_node(self, state: GameState) -> ISMCTSNode:
         """Return the existing node for the state or create a new one if needed.
@@ -446,8 +463,9 @@ class ISMCTSBot:
         Returns:
             ISMCTSNode: The existing or newly created node corresponding to the state.
         """
-        node = self.lookup_node(state)
-        return node or self.create_new_node(state)
+        infostate_key = self.get_state_key(state)
+        node = self._nodes.get(infostate_key)
+        return node if node is not None else self._create_node(infostate_key)
 
     def filter_illegals(
         self, node: ISMCTSNode, legal_actions: list[Card]
@@ -511,7 +529,7 @@ class ISMCTSBot:
                 # This can happen if the prior map was populated from a state that had
                 # a different legal action set than the current state.
                 self.repopulate_prior_map_inconsistent_action_sets(state, node)
-            node.child_info[action] = ChildInfo(0.0, 0.0, node.prior_map[action])
+            node.child_info[action] = ChildInfo(0, 0.0, node.prior_map[action])
 
     def _action_value(self, node: ISMCTSNode, child: ChildInfo) -> float:
         """Compute the selection value of a child according to the configured policy.
@@ -544,7 +562,7 @@ class ISMCTSBot:
             )
         else:
             raise ValueError("Child selection policy unrecognized.")
-        return action_value
+        return float(action_value)
 
     def _select_candidate_actions(self, node: ISMCTSNode) -> list[Card]:
         """Identify the set of child actions that are effectively tied for best.
@@ -558,14 +576,16 @@ class ISMCTSBot:
         Returns:
             list[Card]: A list of action identifiers that form the candidate set.
         """
-        max_action_value = max(
-            self._action_value(node, child) for child in node.child_info.values()
-        )
+        scored_actions = [
+            (action, self._action_value(node, child))
+            for action, child in node.child_info.items()
+        ]
+        max_action_value = max(value for _, value in scored_actions)
 
         candidates: list[Card] = [
             action
-            for action, child in node.child_info.items()
-            if self._action_value(node, child) > max_action_value - TIE_TOLERANCE
+            for action, value in scored_actions
+            if value > max_action_value - TIE_TOLERANCE
         ]
         return candidates
 
@@ -634,12 +654,11 @@ class ISMCTSBot:
             legal_actions
         ):
             return _InvalidAction()
-        legal_actions_copy = copy.deepcopy(legal_actions)
-        parsed_actions = list(range(len(legal_actions_copy)))
+        parsed_actions = list(range(len(legal_actions)))
         self._random_state.shuffle(parsed_actions)
         for action in parsed_actions:
-            if legal_actions_copy[action] not in node.child_info:
-                return legal_actions_copy[action]
+            if legal_actions[action] not in node.child_info:
+                return legal_actions[action]
 
         return _InvalidAction()
 
@@ -662,8 +681,8 @@ class ISMCTSBot:
             return state.returns()
 
         if state.is_chance_node():
-            action_list, prob_list = zip(*state.chance_outcomes())  # type: ignore
-            chance_action = self._random_state.choice(action_list, p=prob_list)  # type: ignore
+            action_list, prob_list = zip(*state.chance_outcomes(), strict=True)
+            chance_action = self._random_state.choice(action_list, p=prob_list)
             state.apply_action(chance_action)
             return self.run_simulation(state)
 
@@ -731,12 +750,12 @@ class ISMCTSBot:
             self.run_simulation(sampled_root_state)
 
         if not self._allow_inconsistent_action_sets:
-            return self.get_final_policy(state, self._root_node)
+            return self.get_final_policy(state, self._root_node, legal_actions)
 
         legal_actions = state.legal_actions()
         temp_node = self.filter_illegals(self._root_node, legal_actions)
         assert temp_node.total_visits > 0
-        return self.get_final_policy(state, temp_node)
+        return self.get_final_policy(state, temp_node, legal_actions)
 
     def step(self, state: GameState) -> Any:
         """Recursively simulate play from the given state and return per-player payoffs.
@@ -754,7 +773,7 @@ class ISMCTSBot:
         """
         if state.is_chance_node():
             raise ValueError("State is a chance node, cannot compute policy.")
-        action_list, prob_list = zip(*self.run_search(state))
+        action_list, prob_list = zip(*self.run_search(state), strict=True)
         return self._random_state.choice(action_list, p=prob_list)
 
     def get_policy(self, state: GameState) -> list[tuple[Card, float]]:
@@ -795,7 +814,7 @@ class ISMCTSBot:
             sampled action drawn from that policy.
         """
         policy = self.get_policy(state)
-        action_list, prob_list = zip(*policy)
+        action_list, prob_list = zip(*policy, strict=True)
         sampled_action = self._random_state.choice(action_list, p=prob_list)
         return policy, sampled_action
 

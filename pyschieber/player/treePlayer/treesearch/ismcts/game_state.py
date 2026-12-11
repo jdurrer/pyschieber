@@ -1,30 +1,27 @@
 from __future__ import annotations
 
 from copy import copy
-from typing import TYPE_CHECKING, NoReturn, Self, cast
+from typing import TYPE_CHECKING, Any, NoReturn, Self, cast
 
 import numpy as np
 
 if TYPE_CHECKING:
     from numpy.typing import NDArray
 
+    from pyschieber.helpers.typed_dict import TypedDictPlayer
     from pyschieber.player.rulebased_player.helpers.state_dict_to_dataclass import (
-        StatusDict,
+        Status,
     )
     from pyschieber.player.treePlayer.treePlayer import TreePlayer
-    from pyschieber.player.treePlayer.treesearch.ismcts.informationset import (
+    from pyschieber.player.treePlayer.treesearch.ismcts.cpmpy_csp import (
         CardDistributionSolver,
     )
 
-
 from pyschieber.card import Card, from_string_to_card
-from pyschieber.game import Game
+from pyschieber.game import Game, StatusDict
 from pyschieber.player.base_player import BasePlayer
-from pyschieber.player.rulebased_player.helpers.state_dict_to_dataclass import (
-    Status,
-)
 from pyschieber.player.treePlayer.treesearch.helper import array_to_list_of_cards
-from pyschieber.rules.stich_rules import stich_rules
+from pyschieber.rules.stich_rules import allowed_cards, stich_rules
 from pyschieber.stich import PlayedCard, Stich
 from pyschieber.team import Team
 from pyschieber.trumpf import get_trumpf
@@ -80,7 +77,9 @@ class GameState(Game):
 
         return hash(history_string)
 
-    def information_state_tuple(self) -> tuple:
+    def information_state_tuple(
+        self,
+    ) -> tuple[int, tuple[object, ...], tuple[int, ...], tuple[int, ...]]:
         """
         Get a hash of the game state. Acts as a key in a lookup table.
 
@@ -119,9 +118,16 @@ class GameState(Game):
         Returns:
             list[Card]: Actions a player is able to play.
         """
-        # TODO: Implement choose_card_treesearch @ TreePlayer to return list[Card] if no optimal solution was found using rule based approach.
-        return self.players[self.current_player()].choose_card_treesearch(
-            self.get_status()
+        if self.trumpf is None:
+            raise ValueError("trumpf must not be None.")
+        current_player = self.players[self.current_player()]
+        return allowed_cards(
+            hand_cards=[Card(card.suit, card.value) for card in current_player.cards],
+            table_cards=[
+                Card(played_card.card.suit, played_card.card.value)
+                for played_card in self.cards_on_table
+            ],
+            trumpf=self.trumpf,
         )
 
     def is_terminal(self) -> bool:
@@ -182,9 +188,12 @@ class GameState(Game):
         Args:
             action (Card): Card to be played in the game.
         """
-        self.move_made(self.current_player(), action)
+        current_player = self.current_player()
         self.cards_on_table.append(
-            PlayedCard(player=self.players[self.current_player()], card=action)
+            PlayedCard(
+                player=self.players[current_player],
+                card=Card(action.suit, action.value),
+            )
         )
         if len(self.cards_on_table) == 4:
             stich = stich_rules[self.trumpf](played_cards=self.cards_on_table)  # type: ignore
@@ -208,28 +217,23 @@ class GameState(Game):
                 clone cannot safely copy.
         """
         cloned_players = [_clone_player(player) for player in self.players]
-        cloned_teams = [
-            Team(
-                players=[
-                    cast("TypedDictPlayer", cloned_players[0]),
-                    cast("TypedDictPlayer", cloned_players[2]),
-                ]
-            ),
-            Team(
-                players=[
-                    cast("TypedDictPlayer", cloned_players[1]),
-                    cast("TypedDictPlayer", cloned_players[3]),
-                ]
-            ),
+        typed_cloned_players = cast("list[TypedDictPlayer]", cloned_players)
+        cloned_teams = [copy(team) for team in self.teams]
+        cloned_teams[0].players = [
+            typed_cloned_players[0],
+            typed_cloned_players[2],
         ]
-        cloned = type(self)(
-            teams=cloned_teams,
-            id=self.id,
-            point_limit=self.point_limit,
-            use_counting_factor=self.use_counting_factor,
-        )
-        cloned.geschoben = self.geschoben
-        cloned.trumpf = self.trumpf
+        cloned_teams[1].players = [
+            typed_cloned_players[1],
+            typed_cloned_players[3],
+        ]
+        cloned = copy(self)
+        cloned.players = typed_cloned_players
+        cloned.teams = cloned_teams
+        cloned.dealer = copy(self.dealer)
+        cloned.dealer.players = typed_cloned_players
+        cloned.dealer.deck = copy(self.dealer.deck)
+        cloned.dealer.deck.cards = list(self.dealer.deck.cards)
         cloned.cards_on_table = [
             _clone_played_card(played_card, cloned_players)
             for played_card in self.cards_on_table
@@ -245,12 +249,14 @@ class GameState(Game):
             )
             for stich in self.stiche
         ]
-        for cloned_team, source_team in zip(cloned.teams, self.teams):
+        for cloned_team, source_team in zip(cloned.teams, self.teams, strict=True):
             cloned_team.points = source_team.points
+        cloned._serialized_stiche = []
+        cloned._serialized_stiche_source = ()
         return cloned
 
 
-def _clone_player(player: BasePlayer) -> BasePlayer:
+def _clone_player(player: BasePlayer | TypedDictPlayer) -> BasePlayer:
     """Create a lightweight copy of a player used by the search state.
 
     Args:
@@ -266,17 +272,19 @@ def _clone_player(player: BasePlayer) -> BasePlayer:
         raise TypeError(
             "GameState.clone does not support players with strategy state yet"
         )
-    cloned_player = copy(player)
+    cloned_player = cast("BasePlayer", copy(player))
     cloned_player.cards = list(player.cards)
     cloned_player.trumpf_list = list(player.trumpf_list)
     return cloned_player
 
 
-def _cloned_player(player: BasePlayer, cloned_players: list[BasePlayer]) -> BasePlayer:
+def _cloned_player(
+    player: BasePlayer | TypedDictPlayer, cloned_players: list[BasePlayer]
+) -> TypedDictPlayer:
     """Find the corresponding cloned player by id."""
     if player.id is None:
         raise ValueError("A played player must have an id")
-    return cloned_players[player.id]
+    return cast("TypedDictPlayer", cloned_players[player.id])
 
 
 def _clone_played_card(
@@ -284,9 +292,7 @@ def _clone_played_card(
 ) -> PlayedCard:
     """Rebuild a played card with the corresponding cloned player."""
     return PlayedCard(
-        player=cast(
-            "TypedDictPlayer", _cloned_player(played_card.player, cloned_players)
-        ),
+        player=_cloned_player(played_card.player, cloned_players),
         card=played_card.card,
     )
 
@@ -308,7 +314,7 @@ def list_of_cards_to_history_string(
 
 
 class DummyTreePlayer(BasePlayer):
-    def choose_trumpf(self, geschoben) -> NoReturn:  # noqa: ARG002
+    def choose_trumpf(self, geschoben: bool) -> NoReturn:  # noqa: ARG002
         raise ValueError("This player is not supposed to decide Trumpf!")
 
     def choose_card_treesearch(self, state: StatusDict) -> list[Card]:
@@ -322,6 +328,18 @@ class DummyTreePlayer(BasePlayer):
             list[Card]: all allowed cards able to play in current state.
         """
         return self.allowed_cards(state)
+
+    def choose_card(self, _state: dict[Any, Any] | None = None) -> NoReturn:
+        raise ValueError("This player is not supposed to choose cards!")
+
+    def move_made(self, _player_id: int, _card: Card, _state: dict[Any, Any]) -> None:
+        pass
+
+    def stich_over(self, _state: dict[Any, Any] | None = None) -> None:
+        pass
+
+    def game_started(self) -> None:
+        pass
 
 
 # TODO: Maybe also simulate player handcards. could influence things.

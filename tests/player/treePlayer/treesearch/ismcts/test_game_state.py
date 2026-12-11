@@ -77,6 +77,36 @@ def test_apply_action_completes_a_trick() -> None:
     assert len(state.stiche) == 2
 
 
+def test_legal_actions_returns_fresh_card_instances() -> None:
+    state = _build_game_state()
+    state.trumpf = Trumpf.BELL
+    state.current_player = lambda: 0
+    state.players[0].cards = [
+        Card(Suit.BELL, 6),
+        Card(Suit.ROSE, 7),
+    ]
+
+    actions = state.legal_actions()
+
+    assert actions == state.players[0].cards
+    assert all(
+        action is not card
+        for action, card in zip(actions, state.players[0].cards, strict=True)
+    )
+
+
+def test_apply_action_uses_fresh_card_instance() -> None:
+    state = _build_game_state()
+    state.trumpf = Trumpf.BELL
+    state.current_player = lambda: 0
+    action = Card(Suit.BELL, 6)
+
+    state.apply_action(action)
+
+    assert state.cards_on_table[0].card == action
+    assert state.cards_on_table[0].card is not action
+
+
 def test_clone_is_independent() -> None:
     state = _build_game_state()
     clone = state.clone()
@@ -90,6 +120,8 @@ def test_clone_is_independent() -> None:
 
     assert state.cards_on_table == []
     assert len(clone.cards_on_table) == 1
+    clone.dealer.deck.cards.clear()
+    assert state.dealer.deck.cards
 
 
 def test_clone_copies_state_graph_without_sharing_mutable_objects() -> None:

@@ -12,6 +12,7 @@ Use this spoke to compound non-trivial work into durable project context.
 | File Path | Type | Status | Description |
 |---|---|---|---|
 | decisions/copilot-workflow-hooks.md | decision | accepted | Use Copilot instructions and workspace hooks for the project workflow. |
+| measurements/ismcts-optimization.md | measurement | observed | Measure IS-MCTS runtime and seeded action sequence before and after optimization. |
 | measurements/status-serialization.md | measurement | observed | Measure cached Game status serialization against forced re-serialization. |
 | status/repository-structure.md | status | in_progress | Repository structure normalization has introduced a real CLI entrypoint and removed conflict and duplicate code. Naming and fixture migration remain. |
 
