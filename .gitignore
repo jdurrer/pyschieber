@@ -101,8 +101,20 @@ ENV/
 .mypy_cache/
 
 #pytest
-pytest_cache/
+.pytest_cache/
 .pytest_cache
+.testmondata
+**/.pytest_cache/
+**/.testmondata
+
+# Ruff
+.ruff_cache/
+
+# Profiling and generated runtime data
+*.prof
+*.pickle
+profile_output.*
+.coverage*
 .idea/
 
 #git

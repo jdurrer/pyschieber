@@ -5,6 +5,7 @@
 | `.vscode/settings.json` | Workspace settings for Python environment selection, test tooling, and editor hints. |
 | `__init__.py` | No module docstring. |
 | `card.py` | No module docstring. |
+| `cli.py` | Command-line entrypoint for playing PySchieber tournaments. |
 | `dealer.py` | No module docstring. |
 | `deck.py` | No module docstring. |
 | `example/__init__.py` | No module docstring. |
@@ -53,7 +54,7 @@
 | `player/challenge_player/strategy/mode/trumpf_color_mode.py` | No module docstring. |
 | `player/challenge_player/strategy/mode/uncolored_trumpf.py` | No module docstring. |
 | `player/cli_player.py` | No module docstring. |
-| `player/cli_suportedPlayer.py` | The Idea of this Player is to later Back it up with treePlayer to first of all observe said player, but also to give the player hints on the best cards to play. |
+| `player/cli_suportedPlayer.py` | Backward-compatible import for the misspelled historical CLI player module. |
 | `player/external_player.py` | No module docstring. |
 | `player/greedy_player/__init__.py` | No module docstring. |
 | `player/greedy_player/greedy_player.py` | No module docstring. |
@@ -63,7 +64,6 @@
 | `player/rulebased_player/helpers/__init__.py` | No module docstring. |
 | `player/rulebased_player/helpers/helperfunctions.py` | No module docstring. |
 | `player/rulebased_player/helpers/state_dict_to_dataclass.py` | No module docstring. |
-| `player/rulebased_player/rulebased_player (# Edit conflict 2026-08-17 tyd9t3C #).py` | No module docstring. |
 | `player/rulebased_player/rulebased_player.py` | No module docstring. |
 | `player/rulebased_player/strategy/__init__.py` | No module docstring. |
 | `player/rulebased_player/strategy/card_counter.py` | No module docstring. |

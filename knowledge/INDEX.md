@@ -13,4 +13,5 @@ Use this spoke to compound non-trivial work into durable project context.
 |---|---|---|---|
 | decisions/copilot-workflow-hooks.md | decision | accepted | Use Copilot instructions and workspace hooks for the project workflow. |
 | measurements/status-serialization.md | measurement | observed | Measure cached Game status serialization against forced re-serialization. |
+| status/repository-structure.md | status | in_progress | Repository structure normalization has introduced a real CLI entrypoint and removed conflict and duplicate code. Naming and fixture migration remain. |
 

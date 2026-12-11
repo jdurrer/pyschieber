@@ -8,7 +8,7 @@ import sys
 import venv
 from pathlib import Path
 
-MINIMUM_PYTHON = (3, 10)
+MINIMUM_PYTHON = (3, 12)
 ROOT = Path(__file__).resolve().parents[1]
 ENVIRONMENT = ROOT / ".venv"
 

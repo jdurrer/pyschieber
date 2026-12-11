@@ -27,7 +27,7 @@ py -3.12 scripts/setup_environment.py
 The equivalent command works on macOS and Linux when `python3` is used in
 place of `py -3.12`.
 
-After the pip installation you could run the ```pyschieber``` command on the console to play a game:
+After the pip installation, run the `pyschieber` command in the console to play a game:
 ```bash
 $ pyschieber
 Tournament starts, the goal are 1500 points.

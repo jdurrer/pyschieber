@@ -58,6 +58,7 @@
 | `rules/test_stich_rules.py` | No module docstring. |
 | `rules/test_trumpf_rules.py` | No module docstring. |
 | `test_card.py` | No module docstring. |
+| `test_cli.py` | Tests for the PySchieber command-line entrypoint. |
 | `test_dealer.py` | No module docstring. |
 | `test_deck.py` | No module docstring. |
 | `test_game.py` | No module docstring. |
