@@ -155,6 +155,7 @@ class ISMCTSBot:
         final_policy_type: ISMCTSFinalPolicyType = ISMCTSFinalPolicyType.MAX_VISIT_COUNT,
         allow_inconsistent_action_sets: bool = False,
         child_selection_policy: ChildSelectionPolicy = ChildSelectionPolicy.UCT,
+        use_string: bool = False,
     ) -> None:
 
         self._evaluator = evaluator
@@ -171,6 +172,7 @@ class ISMCTSBot:
         )
         self._child_selection_policy = child_selection_policy
         self.informationset = informationset
+        self._use_string = use_string
 
     def random_number(self) -> float:
         """Generate a single random floating-point number from the internal RNG.
@@ -195,15 +197,17 @@ class ISMCTSBot:
         self._node_pool = []
         self._root_samples = []
 
-    def get_state_key(self, state: GameState) -> tuple[int, int]:
+    def get_state_key(self, state: GameState) -> tuple[int, int | tuple]:
         """Return a key representing the current information state.
 
         Args:
             state (GameState): The game state from which to derive the key.
 
         Returns:
-            tuple[int, int]: current player index as integer, information about state as integer.
+            tuple: Current player index and information-state key.
         """
+        if self._use_string:
+            return state.current_player(), state.information_state_string()
         return state.current_player(), state.information_state_tuple()
 
     def normalized_visited_policy(self, node: ISMCTSNode) -> list[tuple[Card, float]]:

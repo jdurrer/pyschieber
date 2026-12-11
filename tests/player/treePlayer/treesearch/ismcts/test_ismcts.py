@@ -65,6 +65,9 @@ class DummyGameState(GameState):
     def information_state_string(self) -> int:
         return self._info_state_id
 
+    def information_state_tuple(self) -> tuple:
+        return (self._info_state_id,)
+
     def is_terminal(self) -> bool:
         return self._is_terminal_flag
 
@@ -111,6 +114,17 @@ def make_bot(**kwargs):
 def test_childinfo_value_computes_mean_return() -> None:
     child = ChildInfo(visits=4, return_sum=10.0, prior=0.5)
     assert child.value() == 2.5
+
+
+def test_get_state_key_can_use_string_representation() -> None:
+    state = DummyGameState(current_player=1, info_state_id=42)
+    bot = make_bot(
+        evaluator=DummyEvaluator(),
+        max_simulations=1,
+        use_string=True,
+    )
+
+    assert bot.get_state_key(state) == (1, 42)
 
 
 def test_normalized_visited_policy() -> None:
@@ -200,14 +214,14 @@ def test_pad_policy_with_unexpanded_actions_adds_zero_prob_entries() -> None:
     assert probs[a3] == pytest.approx(0.0)
 
 
-def test_get_state_key_uses_current_player_and_info_state() -> None:
+def test_get_state_key_uses_tuple_representation_by_default() -> None:
     state = DummyGameState(current_player=1, info_state_id=42)
     bot = make_bot(
         evaluator=DummyEvaluator(),
         max_simulations=1,
         random_state=np.random.RandomState(0),
     )
-    assert bot.get_state_key(state) == (1, 42)
+    assert bot.get_state_key(state) == (1, (42,))
 
 
 def test_create_and_lookup_node() -> None:
