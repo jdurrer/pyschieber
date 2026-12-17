@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "./.github/hooks/run-hook.sh .github/hooks/guardrail_hooks.py session-start",
+        "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File .github/hooks/run-hook.ps1 .github/hooks/guardrail_hooks.py session-start",
+        "timeoutSec": 15
+      },
+      {
+        "type": "command",
+        "bash": "./.github/hooks/run-hook.sh .github/hooks/check_area_indexes.py",
+        "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File .github/hooks/run-hook.ps1 .github/hooks/check_area_indexes.py",
+        "timeoutSec": 15
+      },
+      {
+        "type": "command",
+        "bash": "./.github/hooks/run-hook.sh .github/hooks/check_knowledge_index.py",
+        "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File .github/hooks/run-hook.ps1 .github/hooks/check_knowledge_index.py",
+        "timeoutSec": 15
+      }
+    ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "./.github/hooks/run-hook.sh .github/hooks/guardrail_hooks.py pre-tool-use",
+        "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File .github/hooks/run-hook.ps1 -ScriptPath .github/hooks/guardrail_hooks.py -ReadStdin pre-tool-use",
+        "timeoutSec": 10
+      }
+    ],
+    "stop": [
+      {
+        "type": "command",
+        "bash": "./.github/hooks/run-hook.sh .github/hooks/check_compound_step.py",
+        "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File .github/hooks/run-hook.ps1 .github/hooks/check_compound_step.py",
+        "timeoutSec": 15
+      }
+    ]
+  }
+}

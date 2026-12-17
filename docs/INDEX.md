@@ -2,8 +2,7 @@
 
 | File Path | Description |
 |---|---|
-| `PROJECT_TODO.md` | Development roadmap for the card-game agent, IS-MCTS, PySpiel integration, testing, and related research. |
-| `status-serialization-spec.md` | Specification for caching status history and sharing move snapshots in simulations. |
+| `adr/0001-multi-agent-guardrails-and-checkpoint-workflow.md` | ADR documenting multi-agent guardrails, branch isolation, and checkpoint workflow. |
 | `agents/domain.md` | Rules for consuming domain context and architecture decision records. |
 | `agents/issue-tracker.md` | GitHub Issues workflow used by the engineering skills. |
 | `agents/triage-labels.md` | Mapping from canonical triage roles to repository labels. |
@@ -33,3 +32,4 @@
 | `rules_player/Tipps Schieber1909.pdf` | PDF containing tips for the Schieber Jass variant. |
 | `rules_player/links.txt` | Plain-text list of external Jass strategy and rules references. |
 | `state.pdf` | PDF reference document related to the project or game state. |
+| `status-serialization-spec.md` | Specification for caching status history and sharing move snapshots in simulations. |

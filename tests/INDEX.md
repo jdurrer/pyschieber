@@ -10,6 +10,8 @@
 | `games.pickle` | Serialized game fixtures or data used by the test suite. |
 | `helpers/__init__.py` | No module docstring. |
 | `helpers/test_game_helper.py` | No module docstring. |
+| `hooks/__init__.py` | Tests for repository git and Copilot guardrail hooks. |
+| `hooks/test_guardrails.py` | Unit tests for pre-push, Copilot guardrail, and index verification hooks. |
 | `player/__init__.py` | No module docstring. |
 | `player/challenge_player/__init__.py` | No module docstring. |
 | `player/challenge_player/games.pickle` | Serialized game data used by challenge-player tests. |

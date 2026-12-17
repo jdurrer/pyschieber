@@ -14,11 +14,6 @@
 | `example/_old/i_map.txt` | Archived text dump of CFR information-set mappings. |
 | `example/_old/keys.pickle` | Archived serialized key data associated with the earlier example implementation. |
 | `example/_old/run/config.py` | No module docstring. |
-| `example/_old/run/logs/logger_main.log` | Archived main-process log from an earlier example run. |
-| `example/_old/run/logs/logger_mcts.log` | Placeholder (empty). |
-| `example/_old/run/logs/logger_memory.log` | Placeholder (empty). |
-| `example/_old/run/logs/logger_model.log` | Placeholder (empty). |
-| `example/_old/run/logs/logger_tourney.log` | Placeholder (empty). |
 | `example/_old/temp.xhtml` | Archived XHTML fragment from an unrelated ebook export. |
 | `example/_old/tower.csv` | Archived numeric tower-array data with shape 47 by 4 by 9. |
 | `example/games.pickle` | Serialized game data used by the example code. |

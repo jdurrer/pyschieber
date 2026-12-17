@@ -118,7 +118,8 @@ profile_output.*
 .idea/
 
 #git
-.github/hooks/
+.github/hooks/.last_compound_check
+.github/hooks/.session_state.json
 .github/skills/
 .git/
 
