@@ -150,3 +150,32 @@ def test_pre_push_blocks_wip_commits_to_master(tmp_path: Path) -> None:
     )
     errors = pre_push.check_pushed_commits(updates, tmp_path)
     assert any("wip: handoff" in err for err in errors)
+
+
+def test_pre_push_handles_non_ascii_filenames(tmp_path: Path) -> None:
+    """Ensure NUL-delimited path listing handles umlauts without quotePath escaping."""
+    subprocess.run(["git", "init", "-b", "master"], cwd=tmp_path, check=True)
+    subprocess.run(
+        ["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True
+    )
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp_path, check=True)
+
+    doc = tmp_path / "Röntgenareal.md"
+    doc.write_text("# Clean\n", encoding="utf-8")
+    subprocess.run(["git", "add", "Röntgenareal.md"], cwd=tmp_path, check=True)
+    subprocess.run(
+        ["git", "commit", "-m", "docs: add umlaut file"], cwd=tmp_path, check=True
+    )
+    sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+    updates = pre_push.parse_push_stdin(
+        f"refs/heads/feat/test {sha} refs/heads/feat/test {pre_push.ZERO_SHA}\n"
+    )
+    errors = pre_push.check_pushed_commits(updates, tmp_path)
+    assert errors == []

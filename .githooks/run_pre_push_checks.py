@@ -81,15 +81,45 @@ def _git_output(args: list[str], cwd: Path) -> str:
         cwd=cwd,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=True,
     )
     return result.stdout
 
 
-def _commit_range(update: PushRefUpdate) -> str:
-    if update.remote_sha == ZERO_SHA:
-        return update.local_sha
-    return f"{update.remote_sha}..{update.local_sha}"
+def _resolve_rev_range(update: PushRefUpdate, repo_root: Path) -> str:
+    """Resolve the commit range represented by ``update``."""
+    if update.remote_sha != ZERO_SHA:
+        return f"{update.remote_sha}..{update.local_sha}"
+    candidates = [
+        ref
+        for ref in ("origin/master", "master", "origin/main", "main")
+        if ref != update.target_branch
+    ]
+    for base_ref in candidates:
+        merge_base = subprocess.run(
+            ["git", "merge-base", base_ref, update.local_sha],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        base = merge_base.stdout.strip()
+        if merge_base.returncode == 0 and base and base != update.local_sha:
+            return f"{base}..{update.local_sha}"
+    return update.local_sha
+
+
+def _list_changed_files(rev_range: str, local_sha: str, repo_root: Path) -> list[str]:
+    """List NUL-delimited UTF-8 file paths changed in ``rev_range``."""
+    if ".." in rev_range:
+        cmd = ["diff", "-z", "--name-only", "--diff-filter=AM", rev_range]
+    else:
+        cmd = ["ls-tree", "-r", "-z", "--name-only", local_sha]
+    raw = _git_output(cmd, repo_root)
+    return [entry for entry in raw.split("\0") if entry]
 
 
 def check_pushed_commits(updates: list[PushRefUpdate], repo_root: Path) -> list[str]:
@@ -98,7 +128,7 @@ def check_pushed_commits(updates: list[PushRefUpdate], repo_root: Path) -> list[
     for update in updates:
         if update.local_sha == ZERO_SHA:
             continue
-        rev_range = _commit_range(update)
+        rev_range = _resolve_rev_range(update, repo_root)
         branch = update.target_branch
 
         if branch in PROTECTED_BRANCHES:
@@ -112,15 +142,7 @@ def check_pushed_commits(updates: list[PushRefUpdate], repo_root: Path) -> list[
                     f"found WIP checkpoint commit(s): {wip_commits[0]!r}"
                 )
 
-        if update.remote_sha == ZERO_SHA:
-            changed_files = _git_output(
-                ["ls-tree", "-r", "--name-only", update.local_sha], repo_root
-            ).splitlines()
-        else:
-            changed_files = _git_output(
-                ["diff", "--name-only", "--diff-filter=AM", rev_range], repo_root
-            ).splitlines()
-
+        changed_files = _list_changed_files(rev_range, update.local_sha, repo_root)
         for rel_path in changed_files:
             if is_forbidden_secret_path(rel_path):
                 errors.append(f"Blocked secret-like file in push: {rel_path}")
@@ -128,22 +150,14 @@ def check_pushed_commits(updates: list[PushRefUpdate], repo_root: Path) -> list[
 
             blob_spec = f"{update.local_sha}:{rel_path}"
             size_raw = _git_output(["cat-file", "-s", blob_spec], repo_root).strip()
-            if int(size_raw) > MAX_ADDED_BLOB_BYTES and update.remote_sha != ZERO_SHA:
+            if int(size_raw) > MAX_ADDED_BLOB_BYTES and ".." in rev_range:
                 errors.append(
                     f"Blocked oversized file (>5 MB) in push: {rel_path} ({size_raw} bytes)"
                 )
                 continue
 
             if rel_path.endswith((".py", ".md", ".yml", ".yaml", ".json", ".toml")):
-                content = subprocess.run(
-                    ["git", "cat-file", "-p", blob_spec],
-                    cwd=repo_root,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    check=True,
-                ).stdout
+                content = _git_output(["cat-file", "-p", blob_spec], repo_root)
                 if has_conflict_markers(content):
                     errors.append(f"Unresolved conflict markers in {rel_path}")
 
@@ -153,30 +167,13 @@ def check_pushed_commits(updates: list[PushRefUpdate], repo_root: Path) -> list[
 def collect_changed_python_files(
     updates: list[PushRefUpdate], repo_root: Path
 ) -> list[str]:
-    """Return existing Python files touched in the pushed commits (or vs master)."""
+    """Return existing Python files touched in the pushed commits."""
     changed: set[str] = set()
     for update in updates:
         if update.local_sha == ZERO_SHA:
             continue
-        if update.remote_sha == ZERO_SHA:
-            merge_base = subprocess.run(
-                ["git", "merge-base", "master", update.local_sha],
-                cwd=repo_root,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            base = merge_base.stdout.strip() if merge_base.returncode == 0 else ""
-            rev_range = f"{base}..{update.local_sha}" if base else update.local_sha
-        else:
-            rev_range = f"{update.remote_sha}..{update.local_sha}"
-
-        diff_cmd = (
-            ["diff", "--name-only", "--diff-filter=AM", rev_range]
-            if ".." in rev_range
-            else ["ls-tree", "-r", "--name-only", rev_range]
-        )
-        for rel_path in _git_output(diff_cmd, repo_root).splitlines():
+        rev_range = _resolve_rev_range(update, repo_root)
+        for rel_path in _list_changed_files(rev_range, update.local_sha, repo_root):
             if rel_path.endswith(".py") and (repo_root / rel_path).is_file():
                 changed.add(rel_path)
     return sorted(changed)
