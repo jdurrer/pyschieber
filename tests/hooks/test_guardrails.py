@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -125,26 +126,45 @@ def test_pre_push_wip_and_secret_helpers() -> None:
     assert not pre_push.has_conflict_markers("clean python code")
 
 
-def test_pre_push_blocks_wip_commits_to_master(tmp_path: Path) -> None:
-    """Ensure check_pushed_commits rejects wip: commits targeting master."""
-    subprocess.run(["git", "init", "-b", "master"], cwd=tmp_path, check=True)
-    subprocess.run(
-        ["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True
-    )
-    subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp_path, check=True)
-
-    sample = tmp_path / "sample.py"
-    sample.write_text("x = 1\n", encoding="utf-8")
-    subprocess.run(["git", "add", "sample.py"], cwd=tmp_path, check=True)
-    subprocess.run(["git", "commit", "-m", "wip: handoff"], cwd=tmp_path, check=True)
-    sha = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        cwd=tmp_path,
+def _git_in_temp_repo(args: list[str], cwd: Path) -> str:
+    """Run git in an isolated temporary repo without inheriting hook GIT_* env vars."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    result = subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=True,
-    ).stdout.strip()
+    )
+    return result.stdout
 
+
+def _commit_temp_file(tmp_path: Path, filename: str, content: str, message: str) -> str:
+    """Initialize an isolated temp git repo, commit one file, and return HEAD SHA."""
+    _git_in_temp_repo(["init", "-b", "master"], tmp_path)
+    target = tmp_path / filename
+    target.write_text(content, encoding="utf-8")
+    _git_in_temp_repo(["add", filename], tmp_path)
+    _git_in_temp_repo(
+        [
+            "-c",
+            "user.email=test@example.com",
+            "-c",
+            "user.name=Test",
+            "commit",
+            "-m",
+            message,
+        ],
+        tmp_path,
+    )
+    return _git_in_temp_repo(["rev-parse", "HEAD"], tmp_path).strip()
+
+
+def test_pre_push_blocks_wip_commits_to_master(tmp_path: Path) -> None:
+    """Ensure check_pushed_commits rejects wip: commits targeting master."""
+    sha = _commit_temp_file(tmp_path, "sample.py", "x = 1\n", "wip: handoff")
     updates = pre_push.parse_push_stdin(
         f"refs/heads/master {sha} refs/heads/master {pre_push.ZERO_SHA}\n"
     )
@@ -154,26 +174,9 @@ def test_pre_push_blocks_wip_commits_to_master(tmp_path: Path) -> None:
 
 def test_pre_push_handles_non_ascii_filenames(tmp_path: Path) -> None:
     """Ensure NUL-delimited path listing handles umlauts without quotePath escaping."""
-    subprocess.run(["git", "init", "-b", "master"], cwd=tmp_path, check=True)
-    subprocess.run(
-        ["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True
+    sha = _commit_temp_file(
+        tmp_path, "Röntgenareal.md", "# Clean\n", "docs: add umlaut file"
     )
-    subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp_path, check=True)
-
-    doc = tmp_path / "Röntgenareal.md"
-    doc.write_text("# Clean\n", encoding="utf-8")
-    subprocess.run(["git", "add", "Röntgenareal.md"], cwd=tmp_path, check=True)
-    subprocess.run(
-        ["git", "commit", "-m", "docs: add umlaut file"], cwd=tmp_path, check=True
-    )
-    sha = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-
     updates = pre_push.parse_push_stdin(
         f"refs/heads/feat/test {sha} refs/heads/feat/test {pre_push.ZERO_SHA}\n"
     )

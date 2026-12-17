@@ -75,10 +75,16 @@ def has_conflict_markers(text: str) -> bool:
     return bool(CONFLICT_MARKER_RE.search(text))
 
 
+def _clean_git_env() -> dict[str, str]:
+    """Return environment without hook-injected ``GIT_*`` repo overrides."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
 def _git_output(args: list[str], cwd: Path) -> str:
     result = subprocess.run(
         ["git", *args],
         cwd=cwd,
+        env=_clean_git_env(),
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -97,10 +103,12 @@ def _resolve_rev_range(update: PushRefUpdate, repo_root: Path) -> str:
         for ref in ("origin/master", "master", "origin/main", "main")
         if ref != update.target_branch
     ]
+    env = _clean_git_env()
     for base_ref in candidates:
         merge_base = subprocess.run(
             ["git", "merge-base", base_ref, update.local_sha],
             cwd=repo_root,
+            env=env,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -241,7 +249,7 @@ def run_milestone_checks(
     repo_root: Path, python_executable: str, changed_py_files: list[str]
 ) -> int:
     """Run all milestone checks with ``PYTHONPATH`` pinned to ``repo_root``."""
-    env = os.environ.copy()
+    env = _clean_git_env()
     existing_pythonpath = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = (
         f"{repo_root}{os.pathsep}{existing_pythonpath}"
