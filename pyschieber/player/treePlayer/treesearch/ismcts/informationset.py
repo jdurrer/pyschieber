@@ -84,7 +84,7 @@ class Informationset:
 
         return possible_players_holding_card
 
-    def exclude_suits_by_player(self, player_id) -> list[Card]:
+    def exclude_suits_by_player(self, player_id: int) -> list[Card]:
         """Collect remaining cards of suits a player has failed to serve.
 
         This method inspects the failure flags for the specified player and
@@ -123,11 +123,16 @@ class Informationset:
         This helper restricts the cards that the current player holds to only that
         player, and removes them from the possible holdings of other players.
         """
-        self.restrict_cards_to_single_player(
-            possible_players_holding_card,
-            list_of_cards_to_array(self.player.cards),
-            self.player.id,  # type: ignore
-        )
+        own_cards = list_of_cards_to_array(self.player.cards)
+        opponent_exclusions = flip_ones_and_zeros_in_list(own_cards)
+        for player_id in range(4):
+            if player_id == self.player.id:
+                continue
+            possible_players_holding_card = self.constrain_cards(
+                possible_players_holding_card,
+                opponent_exclusions,
+                player_id,
+            )
         return possible_players_holding_card
 
     def _apply_played_cards_constraints(

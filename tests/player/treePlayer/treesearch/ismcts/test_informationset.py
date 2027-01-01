@@ -39,7 +39,7 @@ class DummyTreePlayer(TreePlayer):
     def __init__(self, player_id: int, cards: list[Card]) -> None:
         self.id = player_id
         self.cards = cards
-        self.strategy = DummyStrategy()
+        self.strategy = DummyStrategy()  # type: ignore[assignment]
 
 
 def test_constrain_cards_zero_flag_disallows_player() -> None:
@@ -100,8 +100,11 @@ def test_exclude_suits_by_player_collects_remaining_cards() -> None:
     flag_bell = FailedToServeSuitFlag(color=Suit.BELL)
     player.strategy.card_counter.flags[2].append(flag_bell)
 
-    bell_cards = [Card(Suit.BELL, rank) for rank in range(3)]
-    player.strategy.card_counter.set_remaining_by_suit(Suit.BELL, bell_cards)
+    bell_cards = [Card(Suit.BELL, rank) for rank in range(6, 9)]
+    player.strategy.card_counter.set_remaining_by_suit(  # type: ignore[attr-defined]
+        Suit.BELL,
+        bell_cards,
+    )
 
     infoset = Informationset(player)
 
@@ -120,16 +123,35 @@ def test_build_initial_possibility_matrix_shape_and_values() -> None:
     assert all(all(v == 1 for v in row) for row in matrix)
 
 
+def test_apply_known_player_cards_keeps_unknown_cards_available() -> None:
+    """Known cards are exclusive to the search player without disallowing unknown cards."""
+    player = DummyTreePlayer(
+        player_id=0,
+        cards=[Card(Suit.BELL, 6), Card(Suit.ROSE, 7)],
+    )
+    infoset = Informationset(player)
+    matrix = infoset._build_initial_possibility_matrix()
+
+    updated = infoset._apply_known_player_cards(matrix)
+
+    for card in player.cards:
+        card_index = (card.suit.value - 1) * 9 + card.value - 6
+        assert updated[card_index] == [1, 0, 0, 0]
+
+    unknown_card_index = (Suit.SHIELD.value - 1) * 9
+    assert updated[unknown_card_index][0] == 1
+
+
 def test_compute_handcard_lengths_uses_played_cards_count() -> None:
     """_compute_handcard_lengths should return 9 - played_count per player."""
     player = DummyTreePlayer(player_id=0, cards=[])
-    player.strategy.card_counter.played_cards[0] = [Card(Suit.BELL, 1)]
+    player.strategy.card_counter.played_cards[0] = [Card(Suit.BELL, 6)]
     player.strategy.card_counter.played_cards[1] = [
-        Card(Suit.ROSE, 2),
-        Card(Suit.ROSE, 3),
+        Card(Suit.ROSE, 7),
+        Card(Suit.ROSE, 8),
     ]
     player.strategy.card_counter.played_cards[2] = []
-    player.strategy.card_counter.played_cards[3] = [Card(Suit.SHIELD, 4)]
+    player.strategy.card_counter.played_cards[3] = [Card(Suit.SHIELD, 9)]
 
     infoset = Informationset(player)
     lengths = infoset._compute_handcard_lengths()
@@ -138,7 +160,7 @@ def test_compute_handcard_lengths_uses_played_cards_count() -> None:
 
 def test_initialize_card_distribution_returns_solver() -> None:
     """initialize_card_distribution should create a CardDistributionSolver instance."""
-    player_cards = [Card(Suit.BELL, 1), Card(Suit.ROSE, 2)]
+    player_cards = [Card(Suit.BELL, 6), Card(Suit.ROSE, 7)]
     player = DummyTreePlayer(player_id=0, cards=player_cards)
 
     solver = initialize_card_distribution(player)
