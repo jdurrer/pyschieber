@@ -2,8 +2,8 @@
 
 | File Path | Description |
 |---|---|
-| `PROJECT_TODO.md` | Development roadmap for the card-game agent, IS-MCTS, PySpiel integration, testing, and related research. |
-| `status-serialization-spec.md` | Specification for caching status history and sharing move snapshots in simulations. |
+| `adr/0001-multi-agent-guardrails-and-checkpoint-workflow.md` | ADR documenting multi-agent guardrails, branch isolation, and checkpoint workflow. |
+| `adr/0002-gui-worker-thread-and-observer-hook.md` | Decision record for running Tkinter on the main thread with a worker-thread game loop and optional observer hook. |
 | `agents/domain.md` | Rules for consuming domain context and architecture decision records. |
 | `agents/issue-tracker.md` | GitHub Issues workflow used by the engineering skills. |
 | `agents/triage-labels.md` | Mapping from canonical triage roles to repository labels. |
@@ -31,5 +31,10 @@
 | `rules_player/Die-10-heiligen-Jass-Gebote.pdf` | PDF reference containing ten principles or rules for playing Jass. |
 | `rules_player/Technik-Taktik-Strategie-Jassturnier-Röntgenareal.docx` | Word document about technique, tactics, and strategy for a Jass tournament. |
 | `rules_player/Tipps Schieber1909.pdf` | PDF containing tips for the Schieber Jass variant. |
+| `rules_player/external-source-snapshots.md` | Local excerpts from external strategy sources with access dates and URLs. |
 | `rules_player/links.txt` | Plain-text list of external Jass strategy and rules references. |
+| `rules_player/rule-based-player-gap-matrix.md` | Mapping from catalogued rules to current implementation, tests, and confirmed defects. |
+| `rules_player/rule-based-player-implementation-plan.md` | Prioritized validation, defect repair, optimization, and Weis phases. |
+| `rules_player/rule-catalog.md` | Normalized, source-traceable strategy rules, conflicts, and strategy patterns for player validation. |
 | `state.pdf` | PDF reference document related to the project or game state. |
+| `status-serialization-spec.md` | Specification for caching status history and sharing move snapshots in simulations. |

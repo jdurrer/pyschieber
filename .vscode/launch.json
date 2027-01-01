@@ -11,6 +11,6 @@
             "console": "integratedTerminal",
             "preLaunchTask": "Setup PySchieber",
             "justMyCode": true
-        }
+        },
     ]
 }

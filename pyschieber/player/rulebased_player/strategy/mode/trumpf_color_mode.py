@@ -76,7 +76,7 @@ class TrumpfColorMode(Mode):
                     score += 4
         return score
 
-    def get_current_bock(self, suit: Suit) -> None | Card:
+    def get_current_bock(self, suit: Suit) -> Card | None:
         """Returns the current strongest card ("bock") of the given suit.
 
         This function collects all remaining cards of the specified suit and returns the one with the highest rank according to the current trumpf.
@@ -207,7 +207,7 @@ class TrumpfColorMode(Mode):
         Returns:
             List[Card]: A list of non-trumpf bock cards from the given cards.
         """
-        non_trumpf_bocks = []
+        non_trumpf_bocks: list[Card] = []
         non_trumpf_bocks.extend(
             card
             for card in available_cards
@@ -259,7 +259,7 @@ class TrumpfColorMode(Mode):
         return self.get_value_card(cards_by_suit, state)  # Added, was None before.
 
     def can_make_all_stich(
-        self, cards_by_suit: list[tuple[Suit, list[Card]]], state
+        self, cards_by_suit: list[tuple[Suit, list[Card]]], state: Status
     ) -> bool:
         """Checks whether all relevant cards in the player's hand behave like bocks (pseudo-bocks).
 
@@ -281,7 +281,7 @@ class TrumpfColorMode(Mode):
         # check if we can win stich.
         cards_by_suit_dict = dict(cards_by_suit)
         round_color = self.card_counter.get_round_color(state)
-        have_cards_of_round_color = bool(
+        have_cards_of_round_color = round_color is not None and bool(
             cards_by_suit_dict.get(round_color)
         )  # checks if key is present and list of cards non-empty.
 
@@ -292,7 +292,9 @@ class TrumpfColorMode(Mode):
         # There are cards on the table and we do have the round color -> check if we can win stich.
         if round_color is not None and have_cards_of_round_color:
             current_bock = self.get_current_bock(round_color)
-            if current_bock not in dict(cards_by_suit).get(round_color):
+            if current_bock is None or current_bock not in cards_by_suit_dict.get(
+                round_color, []
+            ):
                 return False
             else:
                 handcards.remove(current_bock)
@@ -322,7 +324,7 @@ class TrumpfColorMode(Mode):
             if suit == self.suit and opponents_no_trumpf:
                 continue
             sorted_cards = self.sort_by_rank(suit_cards)
-            remaining = remaining_cards_by_suit.get(suit)
+            remaining = remaining_cards_by_suit.get(suit, [])
             remaining_sorted = self.sort_by_rank(remaining)
             for n, card in enumerate(sorted_cards):
                 if n >= len(remaining_sorted):
@@ -384,7 +386,8 @@ class TrumpfColorMode(Mode):
         )
         my_cards_of_suit = [x[1] for x in my_cards_by_suit if x[0] == round_color]
         last_player_has_cards_of_suit_remaining: bool = (
-            self.card_counter.has_suit_likelihood(
+            round_color is not None
+            and self.card_counter.has_suit_likelihood(
                 self.card_counter.opponent_1_id, round_color, state
             )
             == 1
@@ -455,7 +458,7 @@ class TrumpfColorMode(Mode):
 
     def get_value_card(
         self, cards_by_suit: list[tuple[Suit, list[Card]]], state: Status
-    ) -> None | Card:
+    ) -> Card | None:
         """Determines and returns the value card to play based on the current game state.
 
         This function evaluates all available cards and selects the one with the lowest probability of being beaten by opponents, or returns None if not applicable.
@@ -466,24 +469,27 @@ class TrumpfColorMode(Mode):
 
         Returns:
             Card or None: The value card to play, or None if not applicable.
-        """  # TODO: delete and instead use treesearch? Or good enough and resource efficient?
-        if len(state.table) != 0:
-            return None
-        opponents_beating_card: dict[Card, int] = {}
-        for suit, suit_cards in cards_by_suit:
-            for card in suit_cards:
-                stronger = self.stronger_cards_remaining(card)
-                if len(stronger) == 0:
-                    opponents_beating_card[card] = 0
-                else:
-                    d1 = self.card_counter.has_card_likelihood(
-                        self.card_counter.opponent_1_id, card, state
-                    )
-                    d2 = self.card_counter.has_card_likelihood(
-                        self.card_counter.opponent_2_id, card, state
-                    )
-                    opponents_beating_card[card] = d1 + ((1 - d1) * d2)
-        return min(opponents_beating_card, key=opponents_beating_card.get)
+        """
+        _ = (cards_by_suit, state)
+        return None
+        # # TODO: delete and instead use treesearch? Or good enough and resource efficient?
+        # if len(state.table) != 0:
+        #     return None
+        # opponents_beating_card: dict[Card, int] = {}
+        # for suit, suit_cards in cards_by_suit:
+        #     for card in suit_cards:
+        #         stronger = self.stronger_cards_remaining(card)
+        #         if len(stronger) == 0:
+        #             opponents_beating_card[card] = 0
+        #         else:
+        #             d1 = self.card_counter.has_card_likelihood(
+        #                 self.card_counter.opponent_1_id, card, state
+        #             )
+        #             d2 = self.card_counter.has_card_likelihood(
+        #                 self.card_counter.opponent_2_id, card, state
+        #             )
+        #             opponents_beating_card[card] = d1 + ((1 - d1) * d2)
+        # return min(opponents_beating_card, key=opponents_beating_card.get)
 
     def get_suit_to_toss(
         self, available_cards: list[Card], state: Status
@@ -503,7 +509,9 @@ class TrumpfColorMode(Mode):
         cards_by_suit = split_cards_by_suit(available_cards)
 
         # If we already tossed a suit, toss the same suit.
-        tossed_suits = self.card_counter.get_tossed_suits_flags(self.card_counter.me.id)
+        my_id = self.card_counter.me.id
+        assert my_id is not None
+        tossed_suits = self.card_counter.get_tossed_suits_flags(my_id)
         for suit, suit_cards in cards_by_suit:
             if suit not in tossed_suits:
                 continue
@@ -531,7 +539,7 @@ class TrumpfColorMode(Mode):
         return max(bd_suits, key=lambda item: item[1])[0] if bd_suits else None
 
     def get_stich_card(
-        self, cards_by_suit: list[tuple[Suit, list[int]]], state: Status
+        self, cards_by_suit: list[tuple[Suit, list[Card]]], state: Status
     ) -> Card | None:
         """Determines the best card to play to win the current stich.
 
@@ -619,9 +627,7 @@ class TrumpfColorMode(Mode):
             return False
 
         # Check if any of our trumpf cards is Jack.
-        if any(card.value == 11 for card in cards_of_trumpf):
-            return True
-        return False
+        return bool(any(card.value == 11 for card in cards_of_trumpf))
 
     def has_jack_and_one_trumpf(self, player_cards: list[Card]) -> bool:
         """Checks if the player holds exactly two trumpf cards, one of which is the jack.
@@ -642,9 +648,7 @@ class TrumpfColorMode(Mode):
             return False
 
         # Check if any of our trumpf cards is Jack.
-        if any(card.value == 11 for card in cards_of_trumpf):
-            return True
-        return False
+        return bool(any(card.value == 11 for card in cards_of_trumpf))
 
     def has_trumpfass_best_card(self, player_cards: list[Card]) -> bool:
         """Checks if the player holds the trumpf ace as their best trumpf card.
@@ -670,9 +674,7 @@ class TrumpfColorMode(Mode):
             card.value in {9, 11} for card in cards_of_trumpf
         )
 
-        if has_trumpf_ass and not has_stronger_than_trumpf_ass:
-            return True
-        return False
+        return bool(has_trumpf_ass and not has_stronger_than_trumpf_ass)
 
     def rate_suits_in_hand(
         self, player_cards: list[Card]
@@ -714,7 +716,7 @@ class TrumpfColorMode(Mode):
         """
         cards_by_suit = split_cards_by_suit(available_cards)
         weak_cards = self.sort_by_rank(
-            [x[1] for x in cards_by_suit if x[0] == round_color][0]
+            next(x[1] for x in cards_by_suit if x[0] == round_color)
         )
         cards_beating_stich = self.cards_beating_current_stich(
             self.card_counter.unknown_cards(), state
@@ -755,7 +757,7 @@ class TrumpfColorMode(Mode):
 
         cards_by_suit = split_cards_by_suit(available_cards)
         weak_cards = self.sort_by_rank(
-            [x[1] for x in cards_by_suit if x[0] == round_color][0]
+            next(x[1] for x in cards_by_suit if x[0] == round_color)
         )
         return weak_cards[-1]
 
@@ -776,7 +778,9 @@ class TrumpfColorMode(Mode):
         cards_by_suit_dict = dict(split_cards_by_suit(available_cards))
         suit_to_toss = self.get_suit_to_toss(available_cards, state)
 
-        weak_suit = cards_by_suit_dict.get(suit_to_toss)
+        weak_suit = (
+            cards_by_suit_dict.get(suit_to_toss) if suit_to_toss is not None else None
+        )
         if weak_suit is not None:
             return weak_suit
 
@@ -809,6 +813,7 @@ class TrumpfColorMode(Mode):
             Card or None: The card to toss from any suit, or None if no suitable card is found.
         """
         weak_suit = self.get_weak_suit(available_cards, state)
+        weak_suit = self.resolve_weak_suit(available_cards, weak_suit)
 
         weak_cards = self.sort_by_rank(weak_suit)
         # check if weak_cards is None or empty list.
@@ -867,12 +872,13 @@ class TrumpfColorMode(Mode):
             ]
         )
         if condition:
+            assert round_color is not None
             return self.serve_tossable_card_of_suit(available_cards, state, round_color)
 
         else:
             return self.serve_tossable_card_of_any_suit(available_cards, state)
 
-    def opponents_out_of_turmpf(self, state: Status) -> bool:
+    def opponents_out_of_trumpf(self, state: Status) -> bool:
         """Checks whether both opponents are out of trumpf cards.
 
         This function evaluates the suit likelihoods for each opponent to determine if neither is expected to hold any cards of the current trumpf suit.
@@ -927,7 +933,7 @@ class TrumpfColorMode(Mode):
         for suit in suit_by_strength:
             # we cannot play card of suit we do not have
             cards = cards_by_suit.get(suit)
-            if is_empty_or_none(cards):
+            if not cards:
                 continue
             cards_by_rank = self.sort_by_rank(cards)
             if any(card.value in [11, 12, 13] for card in cards_by_rank):
@@ -978,7 +984,7 @@ class TrumpfColorMode(Mode):
                 continue
             # we cannot play card of suit we do not have
             cards = cards_by_suit.get(suit)
-            if is_empty_or_none(cards):
+            if not cards:
                 continue
             cards_by_rank = self.sort_by_rank(cards)
             if cards_by_rank[-1].value in [6, 7, 8, 9]:
@@ -1010,7 +1016,7 @@ class TrumpfColorMode(Mode):
             # Geschoben, we have two trumpf cards, one of which is the jack.
             # Never play trumpf jack in this situation.
             # https://jassverzeichnis.ch/ausspielen-trumpf-bauer-zu-zweit/
-            return list(filter(lambda card: card.value != 11, trumpf_cards))[0]
+            return next(filter(lambda card: card.value != 11, trumpf_cards))
 
         # Do not start with banner, otherwise partner thinks we have only one or three trumpf cards.
         if trumpf_cards[0].value == 10:
@@ -1036,7 +1042,7 @@ class TrumpfColorMode(Mode):
 
         # otherwise, if we have three cards and one of which is Banner: Play banner.
         if any(card.value == 10 for card in trumpf_cards):
-            return list(filter(lambda card: card.value == 10, trumpf_cards))[0]
+            return next(filter(lambda card: card.value == 10, trumpf_cards))
 
         # otherwise, if we have three cards and the best is ace,
         # play the second strongest trumpf.
@@ -1062,7 +1068,7 @@ class TrumpfColorMode(Mode):
         """
         cards_by_suit = split_cards_by_suit(available_cards)
         sorted_trumpf_cards = self.sort_by_rank(
-            [x[1] for x in cards_by_suit if x[0] == self.suit][0]
+            next(x[1] for x in cards_by_suit if x[0] == self.suit)
         )
         have_no_trumpf: bool = not sorted_trumpf_cards
         have_one_trumpf: bool = len(sorted_trumpf_cards) == 1
@@ -1103,12 +1109,12 @@ class TrumpfColorMode(Mode):
         """
         cards_by_suit = split_cards_by_suit(available_cards)
         sorted_trumpf_cards = self.sort_by_rank(
-            [x[1] for x in cards_by_suit if x[0] == self.suit][0]
+            next(x[1] for x in cards_by_suit if x[0] == self.suit)
         )
         non_trumpf_bocks = self.get_non_trumpf_bocks(available_cards)
 
         # Check if opponents do not have any trumpf cards remaining.
-        opponents_out_of_trumpf = self.opponents_out_of_turmpf(state)
+        opponents_out_of_trumpf = self.opponents_out_of_trumpf(state)
 
         if not opponents_out_of_trumpf and sorted_trumpf_cards:
             return sorted_trumpf_cards[0]
@@ -1134,11 +1140,11 @@ class TrumpfColorMode(Mode):
         """
         cards_by_suit = split_cards_by_suit(available_cards)
         sorted_trumpf_cards = self.sort_by_rank(
-            [x[1] for x in cards_by_suit if x[0] == self.suit][0]
+            next(x[1] for x in cards_by_suit if x[0] == self.suit)
         )
         non_trumpf_bocks = self.get_non_trumpf_bocks(available_cards)
         current_round = self.card_counter.current_round()
-        opponents_out_of_trumpf = self.opponents_out_of_turmpf(state)
+        opponents_out_of_trumpf = self.opponents_out_of_trumpf(state)
 
         # Get Card to play in the first round.
         if current_round == 0:
@@ -1189,15 +1195,15 @@ class TrumpfColorMode(Mode):
 
         # Jack, Nell and at least four trumpf cards -> play Nell
         if trumpf_count >= 4 and have_jack and have_nell:
-            return list(filter(lambda card: card.value == 9, sorted_trumpf_cards))[0]
+            return next(filter(lambda card: card.value == 9, sorted_trumpf_cards))
 
         # Jack, no Nell and at least four trumpf cards -> play Jack
         if trumpf_count >= 4 and have_jack and not have_nell:
-            return list(filter(lambda card: card.value == 11, sorted_trumpf_cards))[0]
+            return next(filter(lambda card: card.value == 11, sorted_trumpf_cards))
 
         # Nell and Ace with five cards -> play Nell. Partner has jack or opponent takes, giving us highest Trumpf again.
         if trumpf_count >= 5 and have_nell and have_ace and not have_jack:
-            return list(filter(lambda card: card.value == 9, sorted_trumpf_cards))[0]
+            return next(filter(lambda card: card.value == 9, sorted_trumpf_cards))
 
         return sorted_trumpf_cards[0]
 
@@ -1217,18 +1223,18 @@ class TrumpfColorMode(Mode):
         """
         cards_by_suit = split_cards_by_suit(available_cards)
         sorted_trumpf_cards = self.sort_by_rank(
-            [x[1] for x in cards_by_suit if x[0] == self.suit][0]
+            next(x[1] for x in cards_by_suit if x[0] == self.suit)
         )
-        opponents_out_of_trumpf = self.opponents_out_of_turmpf(state)
+        opponents_out_of_trumpf = self.opponents_out_of_trumpf(state)
 
         # first check opponent out of trumpf
         non_trumpf_bocks = self.get_non_trumpf_bocks(available_cards)
         if opponents_out_of_trumpf and non_trumpf_bocks:
             return non_trumpf_bocks[0]
 
-        my_first_played_card: Card = self.card_counter.played_cards[
-            self.card_counter.me.id
-        ][0]
+        my_id = self.card_counter.me.id
+        assert my_id is not None
+        my_first_played_card: Card = self.card_counter.played_cards[my_id][0]
         opponent_1_first_card: Card = self.card_counter.played_cards[
             self.card_counter.opponent_1_id
         ][0]
@@ -1273,11 +1279,11 @@ class TrumpfColorMode(Mode):
         """
         cards_by_suit = split_cards_by_suit(available_cards)
         sorted_trumpf_cards = self.sort_by_rank(
-            [x[1] for x in cards_by_suit if x[0] == self.suit][0]
+            next(x[1] for x in cards_by_suit if x[0] == self.suit)
         )
         non_trumpf_bocks = self.get_non_trumpf_bocks(available_cards)
         current_round = self.card_counter.current_round()
-        opponents_out_of_trumpf = self.opponents_out_of_turmpf(state)
+        opponents_out_of_trumpf = self.opponents_out_of_trumpf(state)
 
         # Get Card to play in the first round.
         if current_round == 0:
@@ -1302,11 +1308,11 @@ class TrumpfColorMode(Mode):
         if opponents_out_of_trumpf and not non_trumpf_bocks:
             return self.get_value_card(cards_by_suit, state)
 
-        # TODO: Everything below was kept from strategy player. Improvement required.
         if not opponents_out_of_trumpf and len(sorted_trumpf_cards) == 0:
-            return self.get_tossable_card(
-                available_cards, state
-            )  # TODO: This is definitely wrong! Anziehen, NICHT verwerfen. But what do we play?
+            passing_card = self.get_passing_card(cards_by_suit, state)
+            if passing_card is not None:
+                return passing_card
+            return self.get_value_card(cards_by_suit, state)
 
         # We still have trumpf, opponents no trumpf, we have no bock cards.
         if not self.card_counter.had_stich_previously(self.card_counter.partner_id):
@@ -1330,10 +1336,10 @@ class TrumpfColorMode(Mode):
         """
         cards_by_suit = split_cards_by_suit(available_cards)
         sorted_trumpf_cards = self.sort_by_rank(
-            [x[1] for x in cards_by_suit if x[0] == self.suit][0]
+            next(x[1] for x in cards_by_suit if x[0] == self.suit)
         )
         non_trumpf_bocks = self.get_non_trumpf_bocks(available_cards)
-        opponents_out_of_trumpf = self.opponents_out_of_turmpf(state)
+        opponents_out_of_trumpf = self.opponents_out_of_trumpf(state)
 
         # Pull Trumpfs if we have good Bock Cards.
         # TODO: Find a good definition for having good bock cards. here, just given if we have bock.
@@ -1348,11 +1354,11 @@ class TrumpfColorMode(Mode):
         if opponents_out_of_trumpf and non_trumpf_bocks:
             return non_trumpf_bocks[0]
 
-        # TODO: Everything below was kept from strategy player. Improvement required.
         if not opponents_out_of_trumpf and len(sorted_trumpf_cards) == 0:
-            return self.get_tossable_card(
-                available_cards, state
-            )  # TODO: This is definitely wrong! Anziehen, NICHT verwerfen. But what do we play?
+            passing_card = self.get_passing_card(cards_by_suit, state)
+            if passing_card is not None:
+                return passing_card
+            return self.get_value_card(cards_by_suit, state)
 
         # We still have trumpf, opponents no trumpf, we have no bock cards.
         if not self.card_counter.had_stich_previously(self.card_counter.partner_id):
@@ -1413,7 +1419,8 @@ class TrumpfColorMode(Mode):
         cards_by_suit = split_cards_by_suit(available_cards)
         stich_card = self.get_stich_card(cards_by_suit, state)
         if stich_card is None:
-            return self.get_tossable_card(available_cards, state)
+            toss_card = self.get_tossable_card(available_cards, state)
+            return toss_card if toss_card is not None else available_cards[0]
         return stich_card
 
     def get_card_to_play_third_player_trumpfrole(
@@ -1436,7 +1443,9 @@ class TrumpfColorMode(Mode):
 
         cards_by_suit = split_cards_by_suit(available_cards)
         # TODO: Everything below was kept from strategy player. Improvement required.
-        if self.card_counter.had_stich_previously(self.card_counter.me.id):
+        my_id = self.card_counter.me.id
+        assert my_id is not None
+        if self.card_counter.had_stich_previously(my_id):
             if self.want_stich(cards_by_suit, state):
                 return self.get_stich_card(cards_by_suit, state)
             else:
@@ -1464,7 +1473,7 @@ class TrumpfColorMode(Mode):
         """
         cards_by_suit = split_cards_by_suit(available_cards)
         sorted_trumpf_cards = self.sort_by_rank(
-            [x[1] for x in cards_by_suit if x[0] == self.suit][0]
+            next(x[1] for x in cards_by_suit if x[0] == self.suit)
         )
         round_color = self.card_counter.get_round_color(state)
 
@@ -1541,9 +1550,12 @@ class TrumpfColorMode(Mode):
             stich_card = self.get_stich_card(cards_by_suit, state)
             if stich_card is not None:
                 return stich_card
+            toss_card = self.get_tossable_card(available_cards, state)
+            return toss_card if toss_card is not None else available_cards[0]
 
         # Toss away useless cards.
-        return self.get_tossable_card(available_cards, state)
+        toss_card = self.get_tossable_card(available_cards, state)
+        return toss_card if toss_card is not None else available_cards[0]
 
     def get_card_to_play_third_player_no_role(
         self, available_cards: list[Card], state: Status
@@ -1569,7 +1581,9 @@ class TrumpfColorMode(Mode):
             stich_card = self.get_stich_card(cards_by_suit, state)
             if stich_card is not None:
                 return stich_card
-            return self.get_tossable_card(available_cards, state)
+            toss_card = self.get_tossable_card(available_cards, state)
+            return toss_card if toss_card is not None else available_cards[0]
+        return self.get_tossable_card(available_cards, state)
 
     def get_card_to_play_third_player(
         self, available_cards: list[Card], state: Status, role: str
@@ -1670,8 +1684,74 @@ class TrumpfColorMode(Mode):
             f"Position is expected to be 0-3. However, {current_position=}."
         )
 
-    def unterzug(self, state: Status):  # TODO: Implement!
-        return None
+    def unterzug(self, state: Status) -> Card | None:
+        """Return the undercut card when a partner's suit can be freed safely.
+
+        The tactic requires a partner-led suit, enough remaining rounds for a
+        match, and the player holding the strongest and third-strongest cards
+        while missing the second-strongest card.
+        """
+        round_color = self.card_counter.get_round_color(state)
+        if round_color is None or round_color == self.suit:
+            return None
+
+        current_round = self.card_counter.current_round()
+        if current_round < 4 or current_round > 8:
+            return None
+
+        opponent_1_had_stich = self.card_counter.get_had_stich_flags(
+            self.card_counter.opponent_1_id
+        )
+        opponent_2_had_stich = self.card_counter.get_had_stich_flags(
+            self.card_counter.opponent_2_id
+        )
+        my_id = self.card_counter.me.id
+        assert my_id is not None
+        i_had_stich = self.card_counter.get_had_stich_flags(my_id)
+        if opponent_1_had_stich or opponent_2_had_stich or i_had_stich:
+            return None
+
+        verworfen_flags = self.card_counter.get_tossed_suits_flags(
+            self.card_counter.opponent_1_id
+        )
+        failed_to_serve_flags = self.card_counter.get_failed_to_serve_suits_flags(
+            self.card_counter.opponent_1_id
+        )
+        if (
+            round_color not in verworfen_flags
+            or round_color not in failed_to_serve_flags
+        ):
+            return None
+
+        cards_by_suit = split_cards_by_suit(self.card_counter.get_hand())
+        cards_of_interest = self.card_counter.filter_suit_cards_from_tuple(
+            cards_by_suit,
+            round_color,
+        )
+        cards_remaining = self.card_counter.remaining_cards(
+            self.card_counter.cards_played()
+        )
+        cards_remaining_in_suit = self.sort_by_rank(
+            [card for card in cards_remaining if card.suit == round_color]
+        )
+        if len(cards_remaining_in_suit) < 2:
+            return None
+
+        have_strongest_card = cards_remaining_in_suit[0] in cards_of_interest
+        have_second_strongest_card = cards_remaining_in_suit[1] in cards_of_interest
+        if not have_strongest_card or have_second_strongest_card:
+            return None
+
+        if current_round < 7:
+            remaining_rounds = max(3, 9 - current_round)
+            if remaining_rounds > len(cards_remaining_in_suit):
+                return None
+            for index in range(2, remaining_rounds):
+                if cards_remaining_in_suit[index] not in cards_of_interest:
+                    return None
+
+        suit_cards = self.sort_by_rank(cards_of_interest)
+        return suit_cards[1] if len(suit_cards) > 1 else None
 
     def ueberzug(
         self, available_cards: list[Card], state: Status
@@ -1699,6 +1779,7 @@ class TrumpfColorMode(Mode):
 
         # check if hand of self contains bock and 3rd bock of current suit.
         cards_by_suit = split_cards_by_suit(available_cards)
+        assert round_color is not None
         cards_of_interest = self.card_counter.filter_suit_cards_from_tuple(
             cards_by_suit, round_color
         )
@@ -1714,7 +1795,7 @@ class TrumpfColorMode(Mode):
             return None
 
         # Must have Trumpf, no opponent has trumpf
-        opponents_no_trumpf = self.opponents_out_of_turmpf(state)
+        opponents_no_trumpf = self.opponents_out_of_trumpf(state)
         trumpf_cards = self.card_counter.filter_suit_cards_from_tuple(
             cards_by_suit, self.suit
         )
@@ -2071,7 +2152,7 @@ class TrumpfColorMode(Mode):
         partner_number_of_trumpfs_flag = self.card_counter.get_number_of_trumpf_flag(
             partner_id
         )
-        if is_empty_or_none(partner_number_of_trumpfs_flag):
+        if partner_number_of_trumpfs_flag is None:
             return
 
         remaining_trumpf = self.card_counter.remaining_by_suit(self.suit)

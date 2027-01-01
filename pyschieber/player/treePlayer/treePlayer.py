@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import random
-from collections.abc import Generator
+import logging
 from operator import itemgetter
+from typing import TYPE_CHECKING
 
 from pyschieber.card import Card
-from pyschieber.game import StatusDict
 from pyschieber.player.rulebased_player.helpers.state_dict_to_dataclass import (
     Status,
     translate_get_status_to_dataclass,
@@ -25,9 +24,24 @@ from pyschieber.player.treePlayer.treesearch.ismcts.informationset import (
 )
 from pyschieber.player.treePlayer.treesearch.ismcts.ismcts import ISMCTSBot
 
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from pyschieber.game import StatusDict
+
+logger = logging.getLogger(__name__)
+
 
 class TreePlayer(RuleBasedPlayer):
     def get_card_by_treesearch(self, status: Status) -> Card:
+        """Conducts a treesearch to find the best possible card to play
+
+        Args:
+            status (Status): The current game status, including information about the table, stiche, and player roles.
+
+        Returns:
+            Card: The best card to play according to the treesearch.
+        """
         evaluator = RandomRolloutEvaluator()
         informationset = initialize_card_distribution(self)
         upper_bound_informationset = min(
@@ -46,7 +60,7 @@ class TreePlayer(RuleBasedPlayer):
 
     def choose_card(  # type: ignore
         self,
-        state: StatusDict = None,  # type: ignore,
+        state: StatusDict = None,  # type: ignore[assignment]
         max_remaining_handcards: int = 2,
     ) -> Generator[Card | None, None, None]:
         """Yields possible card choices until an allowed card is selected.
@@ -69,7 +83,7 @@ class TreePlayer(RuleBasedPlayer):
         cards = self.allowed_cards(state=state)
 
         # Choose the best card to play.
-        allowed = False
+        allowed: bool | None = False
         while not allowed:
             card = self.strategy.choose_card(cards, state)
 
@@ -77,10 +91,14 @@ class TreePlayer(RuleBasedPlayer):
                 not isinstance(card, Card)
                 and len(self.cards) <= max_remaining_handcards
             ):
+                logger.debug(
+                    "Starting treesearch with %d remaining cards",
+                    len(self.cards),
+                )
                 card = self.get_card_by_treesearch(status)
 
             if not isinstance(card, Card):
-                card = random.choice(cards)
+                card = cards[0]
             allowed = yield card
             if allowed:
                 yield None

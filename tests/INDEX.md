@@ -4,12 +4,17 @@
 |---|---|
 | `.testmondata` | Testmon cache used to select tests affected by recent changes. |
 | `__init__.py` | No module docstring. |
+| `benchmark/test_benchmark_runner.py` | No module docstring. |
 | `conftest.py` | No module docstring. |
 | `example/__init__.py` | No module docstring. |
 | `example/statistical_helper.py` | No module docstring. |
 | `games.pickle` | Serialized game fixtures or data used by the test suite. |
+| `gui/__init__.py` | No module docstring. |
+| `gui/test_gui_integration.py` | Headless unit and integration tests for GUI hooks, player, models, replay, and session. |
 | `helpers/__init__.py` | No module docstring. |
 | `helpers/test_game_helper.py` | No module docstring. |
+| `hooks/__init__.py` | Tests for repository git and Copilot guardrail hooks. |
+| `hooks/test_guardrails.py` | Unit tests for pre-push, Copilot guardrail, and index verification hooks. |
 | `player/__init__.py` | No module docstring. |
 | `player/challenge_player/__init__.py` | No module docstring. |
 | `player/challenge_player/games.pickle` | Serialized game data used by challenge-player tests. |
@@ -40,6 +45,7 @@
 | `player/rulebased_player/test_rulebased_player.py` | No module docstring. |
 | `player/test_base_player.py` | No module docstring. |
 | `player/test_random_player.py` | No module docstring. |
+| `player/treePlayer/.testmondata` | Testmon cache used to select tests affected by recent tree-player changes. |
 | `player/treePlayer/__init__.py` | No module docstring. |
 | `player/treePlayer/pytest.ini` | Pytest configuration for tree-player tests. |
 | `player/treePlayer/test_treePlayer.py` | No module docstring. |
@@ -62,6 +68,7 @@
 | `test_dealer.py` | No module docstring. |
 | `test_deck.py` | No module docstring. |
 | `test_game.py` | No module docstring. |
+| `test_main.py` | Tests for the hardcoded tournament entrypoint in ``pyschieber.main``. |
 | `test_team.py` | No module docstring. |
 | `test_tournament.py` | No module docstring. |
 | `test_trumpf.py` | No module docstring. |

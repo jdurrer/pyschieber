@@ -1,4 +1,3 @@
-import random
 from collections.abc import Generator
 
 from pyschieber.card import Card
@@ -54,16 +53,16 @@ class RuleBasedPlayer(BasePlayer):
         Returns:
             Generator[Trumpf | None]: Yields trumpf choices and None when an allowed trumpf is selected.
         """
-        allowed: bool = False
+        allowed: bool | None = False
         while not allowed:
             trumpf = self.strategy.chose_trumpf(self.cards, geschoben)
-            allowed = yield trumpf  # type: ignore
+            allowed = yield trumpf
             if allowed:
                 yield None
 
-    def choose_card(  # type: ignore
+    def choose_card(  # type: ignore[override]
         self,
-        state: StatusDict = None,  # type: ignore
+        state: StatusDict = None,  # type: ignore[assignment]
     ) -> Generator[Card | None, None, None]:
         """Yields possible card choices until an allowed card is selected.
 
@@ -84,16 +83,16 @@ class RuleBasedPlayer(BasePlayer):
         cards = self.allowed_cards(state=state)
 
         # Choose the best card to play.
-        allowed = False
+        allowed: bool | None = False
         while not allowed:
             card = self.strategy.choose_card(cards, state)
             if not isinstance(card, Card):
-                card = random.choice(cards)
+                card = cards[0]
             allowed = yield card
             if allowed:
                 yield None
 
-    def move_made(self, player_id: int, card: Card, state: StatusDict) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
+    def move_made(self, player_id: int, card: Card, state: StatusDict) -> None:  # type: ignore[override]  # pyright: ignore[reportIncompatibleMethodOverride]
         """Updates the strategy and player role after a move is made.
 
         This function processes a move by updating the player's role if needed and informing the strategy about the move.

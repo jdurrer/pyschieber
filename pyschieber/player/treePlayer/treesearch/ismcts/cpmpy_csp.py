@@ -62,7 +62,9 @@ class CardDistributionSolver:
         This method restricts each card variable to its candidate players and adds a
         global cardinality constraint to enforce the configured hand sizes.
         """
-        for card, flags in zip(self.cards, self.possible_players_holding_card):  # noqa: B905
+        for card, flags in zip(
+            self.cards, self.possible_players_holding_card, strict=True
+        ):
             if len(flags) != self.number_of_players or any(
                 flag not in (0, 1) for flag in flags
             ):
@@ -88,7 +90,7 @@ class CardDistributionSolver:
         """Set the hamming distance
 
         Args:
-            distance (int): _description_
+            distance (int): The minimum Hamming distance to enforce between the current solution and previously found solutions. This is used to encourage diversity in the generated card distributions.
         """
         self._hamming_distance = distance
 
@@ -109,16 +111,16 @@ class CardDistributionSolver:
             [0, 1, 2, 3] -> First card given to player 0, second card to player 1, etc.
         """
         candidates: list[list[int]] = []
-        while len(candidates) < self._hamming_distance and self.solver.solve():  # type: ignore
+        while len(candidates) < self._hamming_distance and self.solver.solve():
             candidates.append([int(value) for value in self.cards.value()])
 
         assert candidates
 
-        self.solver.maximize(  # type: ignore
+        self.solver.maximize(
             cp.sum([cp.sum(self.cards != candidate) for candidate in candidates])
         )
 
-        if self.solver.solve():  # type: ignore
+        if self.solver.solve():
             return [int(card.value()) for card in self.cards]
 
         if not already_reset_solver:
@@ -148,7 +150,7 @@ def calculate_upper_world_boundary(csp: CardDistributionSolver) -> int:
     factors = [
         1 if x == 0 else x for x in factors
     ]  # Replace any zero factors with 1 to avoid multiplication by zero
-    return math.prod(factors)  # type: ignore
+    return math.prod(factors)
 
 
 def main() -> None:  # sourcery skip: use-named-expression

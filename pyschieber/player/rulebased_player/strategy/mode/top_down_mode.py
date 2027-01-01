@@ -40,11 +40,12 @@ class TopDownMode(UncoloredTrumpf):
         Returns:
             int: The calculated score for the hand.
         """
+        _ = geschoben
         score: int = 0
         cards_by_suit = split_card_values_by_suit(cards)
 
-        for suit, suit_cards in cards_by_suit:
-            sorted_cards = self.sort_by_rank(suit_cards)
+        for _suit, suit_cards in cards_by_suit:
+            sorted_cards = sorted(suit_cards, reverse=True)
             best_remaining_rank = 14
 
             for card in sorted_cards:
@@ -56,7 +57,7 @@ class TopDownMode(UncoloredTrumpf):
 
         return score
 
-    def get_current_bock(self, suit: Suit) -> None | Card:
+    def get_current_bock(self, suit: Suit) -> Card | None:
         """Returns the current strongest card ("bock") of the given suit.
 
         This function collects all remaining cards of the specified suit and returns the one with the highest rank according to the current trumpf.
@@ -120,9 +121,9 @@ class TopDownMode(UncoloredTrumpf):
             return None
 
         current_stich_color = from_string_to_card(state.table[0].card).suit
-        current_color_cards = [
+        current_color_cards = next(
             x[1] for x in cards_by_suit if x[0] == current_stich_color
-        ][0]
+        )
         cards = self.cards_beating_current_stich(current_color_cards, state)
         stich_cards = []
 
@@ -198,57 +199,17 @@ class TopDownMode(UncoloredTrumpf):
         Returns:
             Card or None: The selected bock card to signal, or None if no suitable card is found.
         """
-        suit_candidates: dict[Suit, list[Card]] = {}
-
-        suit_angezogen_flags = self.card_counter.get_angezogen_flags(
-            self.card_counter.me.id
+        candidate_suit = self.get_passing_suit_candidate(
+            bocks,
+            cards_by_suit,
+            state,
+            prefer_lower_card=True,
         )
-        partner_suit_verworfen_flags = self.card_counter.get_tossed_suits_flags(
-            self.card_counter.partner_id
-        )
-        partner_does_not_have_suit_flags = (
-            self.card_counter.get_failed_to_serve_suits_flags(
-                self.card_counter.partner_id
-            )
-        )
-        bocks_by_suit = dict(split_cards_by_suit(bocks))
-
-        for suit in Suit:
-            has_bock_of_suit = bocks_by_suit.get(suit) is not None
-            suit_not_angezogen = suit not in suit_angezogen_flags
-            partner_has_suit = suit not in partner_does_not_have_suit_flags
-            partner_is_strong_in_suit = suit not in partner_suit_verworfen_flags
-            has_sufficient_cards_of_suit = 2 <= len(cards_by_suit[suit]) <= 3
-            has_at_least_one_non_bock_card_of_suit = False
-            for card in dict(cards_by_suit)[suit]:
-                if not self.bock_distance(card, state):
-                    has_at_least_one_non_bock_card_of_suit = True
-
-            condition = all(
-                [
-                    partner_has_suit,
-                    partner_is_strong_in_suit,
-                    has_bock_of_suit,
-                    suit_not_angezogen,
-                    has_sufficient_cards_of_suit,
-                    has_at_least_one_non_bock_card_of_suit,
-                ]
-            )
-            if condition:
-                suit_candidates[suit] = cards_by_suit[suit]
-
-        candidate_suit: Suit | None = None
-        candidate_val: int = 20
-        for suit, cards in suit_candidates.items():
-            value = self.sort_by_rank(cards)[-1].value
-            if value < candidate_val:
-                candidate_val = value
-                candidate_suit = suit
-
         if candidate_suit is None:
             return None
 
-        passing_cards: list[Card] = bocks_by_suit.get(candidate_suit)
+        bocks_by_suit = dict(split_cards_by_suit(bocks))
+        passing_cards = bocks_by_suit[candidate_suit]
         return self.sort_by_rank(passing_cards)[0]
 
     def toss_and_schmieren(
@@ -268,7 +229,7 @@ class TopDownMode(UncoloredTrumpf):
         """
         cards_by_suit = split_cards_by_suit(available_cards)
         weak_cards = self.sort_by_rank(
-            [x[1] for x in cards_by_suit if x[0] == round_color][0]
+            next(x[1] for x in cards_by_suit if x[0] == round_color)
         )
         cards_beating_stich = self.cards_beating_current_stich(
             self.card_counter.unknown_cards(), state
@@ -309,7 +270,7 @@ class TopDownMode(UncoloredTrumpf):
 
         cards_by_suit = split_cards_by_suit(available_cards)
         weak_cards = self.sort_by_rank(
-            [x[1] for x in cards_by_suit if x[0] == round_color][0]
+            next(x[1] for x in cards_by_suit if x[0] == round_color)
         )
         return weak_cards[-1]
 
@@ -331,7 +292,9 @@ class TopDownMode(UncoloredTrumpf):
         suit_to_toss = self.get_suit_to_toss(available_cards, state)
         weak_suit = None
 
-        weak_suit = cards_by_suit_dict.get(suit_to_toss)
+        weak_suit = (
+            cards_by_suit_dict.get(suit_to_toss) if suit_to_toss is not None else None
+        )
         if weak_suit is not None:
             return weak_suit
 
@@ -364,6 +327,7 @@ class TopDownMode(UncoloredTrumpf):
             Card or None: The card to toss from any suit, or None if no suitable card is found.
         """
         weak_suit = self.get_weak_suit(available_cards, state)
+        weak_suit = self.resolve_weak_suit(available_cards, weak_suit)
 
         weak_cards = self.sort_by_rank(weak_suit)
         # check if weak_cards is None or empty list.
@@ -410,6 +374,7 @@ class TopDownMode(UncoloredTrumpf):
 
         # Player is not the first player of this round and has the table suit on hand -> anhalten and verwerfen
         if self.have_to_serve(eligible_suits, round_color):
+            assert round_color is not None
             return self.serve_tossable_card_of_suit(available_cards, state, round_color)
 
         else:

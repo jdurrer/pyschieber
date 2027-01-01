@@ -10,11 +10,23 @@ from pyschieber.trumpf import Trumpf
 
 class Card:
     __slots__ = ("id", "suit", "value")
+    suit: Suit
+    value: int
+    id: int
 
     def __init__(self, suit: Suit, value: int) -> None:
-        self.suit: Suit = suit
-        self.value: int = value
-        self.id: int = self.suit.value * 9 + self.value - 6
+        object.__setattr__(self, "suit", suit)
+        object.__setattr__(self, "value", value)
+        object.__setattr__(self, "id", suit.value * 9 + value - 6)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        raise AttributeError(f"Card is immutable; cannot set attribute {name!r}")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError(f"Card is immutable; cannot delete attribute {name!r}")
+
+    def __reduce__(self) -> tuple[type["Card"], tuple[Suit, int]]:
+        return (Card, (self.suit, self.value))
 
     names: ClassVar[dict[int, str]] = {
         6: "6",

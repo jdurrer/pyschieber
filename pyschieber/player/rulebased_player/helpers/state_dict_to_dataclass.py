@@ -6,7 +6,7 @@
 from dataclasses import dataclass
 from typing import Literal  # Required for Python < 3.9
 
-from pyschieber.game import StatusDict
+from pyschieber.game import StatusDict as StatusDict
 
 # ----------------------------
 # Classes
@@ -128,11 +128,11 @@ def test_dict_translation(state: StatusDict) -> None:
 
     # print(f'{state['stiche']=}')
     # print(f'{status.stiche=}')
-    for state_stich, status_stich in zip(state["stiche"], status.stiche):
+    for state_stich, status_stich in zip(state["stiche"], status.stiche, strict=True):
         assert status_stich.player_id == state_stich["player_id"]
         assert status_stich.trumpf == state_stich["trumpf"]
         for played_cards_state, played_cards_status in zip(
-            state_stich["played_cards"], status_stich.played_cards
+            state_stich["played_cards"], status_stich.played_cards, strict=True
         ):
             assert played_cards_status.player_id == played_cards_state["player_id"]
             assert played_cards_status.card == played_cards_state["card"]
@@ -151,13 +151,15 @@ def test_dict_translation(state: StatusDict) -> None:
 
     # print(f'{state['table']=}')
     # print(f'{status.table=}')
-    for tablecard_status, tablecard_state in zip(status.table, state["table"]):
+    for tablecard_status, tablecard_state in zip(
+        status.table, state["table"], strict=True
+    ):
         assert tablecard_status.player_id == tablecard_state["player_id"]
         assert tablecard_status.card == tablecard_state["card"]
 
     # print(f'{state['teams']=}')
     # print(f'{status.teams=}')
-    for status_team, state_team in zip(status.teams, state["teams"]):
+    for status_team, state_team in zip(status.teams, state["teams"], strict=True):
         assert status_team.points == state_team["points"]
 
     # print()

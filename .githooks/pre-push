@@ -1,0 +1,36 @@
+#!/usr/bin/env sh
+# Pre-push guardrail wrapper: resolves the repo or shared worktree .venv Python
+# and delegates full milestone verification to .githooks/run_pre_push_checks.py.
+
+set -eu
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+COMMON_GIT_DIR="$(git rev-parse --git-common-dir)"
+
+case "$COMMON_GIT_DIR" in
+    /*|[A-Za-z]:*) ;;
+    *) COMMON_GIT_DIR="$REPO_ROOT/$COMMON_GIT_DIR" ;;
+esac
+MAIN_ROOT="$(cd "$COMMON_GIT_DIR/.." && pwd)"
+
+PYTHON_BIN=""
+for candidate in \
+    "$REPO_ROOT/.venv/Scripts/python.exe" \
+    "$REPO_ROOT/.venv/bin/python" \
+    "$MAIN_ROOT/.venv/Scripts/python.exe" \
+    "$MAIN_ROOT/.venv/bin/python"
+do
+    if [ -x "$candidate" ]; then
+        PYTHON_BIN="$candidate"
+        break
+    fi
+done
+
+if [ -z "$PYTHON_BIN" ]; then
+    echo "[pre-push] ERROR: No .venv Python interpreter found under $REPO_ROOT or $MAIN_ROOT." >&2
+    echo "[pre-push] Run setup_environment.py in the main checkout first." >&2
+    exit 1
+fi
+
+export PYTHONPATH="${REPO_ROOT}${PYTHONPATH:+:$PYTHONPATH}"
+exec "$PYTHON_BIN" "$REPO_ROOT/.githooks/run_pre_push_checks.py" "$@"

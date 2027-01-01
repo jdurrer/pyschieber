@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import inspect
 from abc import abstractmethod
-from collections.abc import Generator
 from typing import TYPE_CHECKING  # Required for Python < 3.9
 
 from pyschieber.card import Card, from_string_to_card
@@ -14,6 +13,8 @@ from pyschieber.rules.stich_rules import allowed_cards
 from pyschieber.trumpf import Trumpf
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from pyschieber.game import StatusDict
 
 
@@ -37,26 +38,22 @@ class BasePlayer:
 
     @abstractmethod
     def choose_card(
-        self, state: dict | None = None
+        self, state: dict[str, object] | None = None
     ) -> Generator[Card | None, None, None]:
         raise NotImplementedError(str(inspect.stack()[1][3]))
 
-    @abstractmethod
-    def move_made(self, player_id: int, card: Card, state: dict) -> None:
+    def move_made(self, player_id: int, card: Card, state: dict[str, object]) -> None:
         pass
 
-    @abstractmethod
-    def stich_over(self, state: dict | None = None) -> None:
+    def stich_over(self, state: dict[str, object] | None = None) -> None:
         pass
 
-    @abstractmethod
     def game_started(self) -> None:
         pass
 
     def allowed_cards(self, state: StatusDict) -> list[Card]:
         table_cards: list[Card] = [
-            from_string_to_card(entry["card"])  # type: ignore
-            for entry in state["table"]
+            from_string_to_card(entry["card"]) for entry in state["table"]
         ]
         trumpf: Trumpf = Trumpf[state["trumpf"]]
         return allowed_cards(

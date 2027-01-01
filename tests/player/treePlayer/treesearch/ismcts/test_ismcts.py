@@ -50,13 +50,16 @@ class DummyGameState(GameState):
     def clone(self) -> "DummyGameState":
         return copy.deepcopy(self)
 
-    def resample_from_infostate(self, informationset=None) -> "DummyGameState":
+    def resample_from_infostate(
+        self, informationset: object = None
+    ) -> "DummyGameState":
         """Return an independent determinizated copy for the simulation.
 
         The production method receives an information-set solver. The solver
         is irrelevant for this minimal test state, so it is accepted but not
         used.
         """
+        _ = informationset
         return self.clone()
 
     def current_player(self) -> int:
@@ -65,7 +68,7 @@ class DummyGameState(GameState):
     def information_state_string(self) -> int:
         return self._info_state_id
 
-    def information_state_tuple(self) -> tuple:
+    def information_state_tuple(self) -> tuple[int]:  # type: ignore[override]
         return (self._info_state_id,)
 
     def is_terminal(self) -> bool:
@@ -74,7 +77,7 @@ class DummyGameState(GameState):
     def is_chance_node(self) -> bool:
         return self._is_chance_flag
 
-    def chance_outcomes(self) -> list[tuple[Card, float]]:  # type: ignore
+    def chance_outcomes(self) -> list[tuple[Card, float]]:
         return self._chance_outcomes
 
     def legal_actions(self) -> list[Card]:
@@ -99,7 +102,7 @@ class DummyEvaluator(Evaluator):
         num_players = len(state.returns())
         return np.full(num_players, self._value, dtype=np.float64)
 
-    def prior(self, state: GameState):
+    def prior(self, state: GameState) -> list[tuple[Card, float]]:
         legal_actions = state.legal_actions()
         if not legal_actions:
             return []
@@ -107,8 +110,8 @@ class DummyEvaluator(Evaluator):
         return [(a, p) for a in legal_actions]
 
 
-def make_bot(**kwargs):
-    return ISMCTSBot(informationset=None, **kwargs)
+def make_bot(**kwargs: object) -> ISMCTSBot:
+    return ISMCTSBot(informationset=None, **kwargs)  # type: ignore[arg-type]
 
 
 def test_childinfo_value_computes_mean_return() -> None:
