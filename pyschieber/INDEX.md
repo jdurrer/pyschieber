@@ -14,7 +14,7 @@
 | `example/_old/i_map.txt` | Archived text dump of CFR information-set mappings. |
 | `example/_old/keys.pickle` | Archived serialized key data associated with the earlier example implementation. |
 | `example/_old/run/config.py` | No module docstring. |
-| `example/_old/run/logs/logger_main.log` | Archived main-process log from an earlier example run. |
+| `example/_old/run/logs/logger_main.log` | Archived log output from an earlier example run (gitignored locally). |
 | `example/_old/run/logs/logger_mcts.log` | Placeholder (empty). |
 | `example/_old/run/logs/logger_memory.log` | Placeholder (empty). |
 | `example/_old/run/logs/logger_model.log` | Placeholder (empty). |
@@ -28,6 +28,60 @@
 | `example/state_validation.py` | No module docstring. |
 | `game.py` | No module docstring. |
 | `games.pickle` | Serialized game data used by the package's example and search workflows. |
+| `gui/__init__.py` | Optional Tkinter GUI package for live games and replays. |
+| `gui/app.py` | Tkinter GUI window and runner for PySchieber live games and replays. |
+| `gui/assets.py` | Image asset resolution and PhotoImage caching for the Tkinter GUI. |
+| `gui/assets/ACORN.jpg` | Trumpf icon image for Acorn (Eichel). |
+| `gui/assets/BELL.jpg` | Trumpf icon image for Bell (Schellen). |
+| `gui/assets/OBE_ABE.jpg` | Trumpf icon image for Obe Abe mode. |
+| `gui/assets/ROSE.jpg` | Trumpf icon image for Rose (Rosen). |
+| `gui/assets/SHIELD.jpg` | Trumpf icon image for Shield (Schilten). |
+| `gui/assets/UNDE_UFE.jpg` | Trumpf icon image for Unde Ufe mode. |
+| `gui/assets/cards/deckblatt.gif` | Card back image asset for hidden cards. |
+| `gui/assets/cards/deckblatt2.gif` | Alternate card back image asset. |
+| `gui/assets/cards/eichel-acht.gif` | Card face image for Acorn 8. |
+| `gui/assets/cards/eichel-ass.gif` | Card face image for Acorn Ace. |
+| `gui/assets/cards/eichel-banner.gif` | Card face image for Acorn Banner (10). |
+| `gui/assets/cards/eichel-koenig.gif` | Card face image for Acorn King. |
+| `gui/assets/cards/eichel-neun.gif` | Card face image for Acorn 9 (Nell). |
+| `gui/assets/cards/eichel-ober.gif` | Card face image for Acorn Ober (Queen). |
+| `gui/assets/cards/eichel-sechs.gif` | Card face image for Acorn 6. |
+| `gui/assets/cards/eichel-sieben.gif` | Card face image for Acorn 7. |
+| `gui/assets/cards/eichel-under.gif` | Card face image for Acorn Under (Jack). |
+| `gui/assets/cards/leer.gif` | Blank card slot image asset. |
+| `gui/assets/cards/rosen-acht.gif` | Card face image for Rose 8. |
+| `gui/assets/cards/rosen-ass.gif` | Card face image for Rose Ace. |
+| `gui/assets/cards/rosen-banner.gif` | Card face image for Rose Banner (10). |
+| `gui/assets/cards/rosen-koenig.gif` | Card face image for Rose King. |
+| `gui/assets/cards/rosen-neun.gif` | Card face image for Rose 9 (Nell). |
+| `gui/assets/cards/rosen-ober.gif` | Card face image for Rose Ober (Queen). |
+| `gui/assets/cards/rosen-sechs.gif` | Card face image for Rose 6. |
+| `gui/assets/cards/rosen-sieben.gif` | Card face image for Rose 7. |
+| `gui/assets/cards/rosen-under.gif` | Card face image for Rose Under (Jack). |
+| `gui/assets/cards/schellen-acht.gif` | Card face image for Bell 8. |
+| `gui/assets/cards/schellen-ass.gif` | Card face image for Bell Ace. |
+| `gui/assets/cards/schellen-banner.gif` | Card face image for Bell Banner (10). |
+| `gui/assets/cards/schellen-koenig.gif` | Card face image for Bell King. |
+| `gui/assets/cards/schellen-neun.gif` | Card face image for Bell 9 (Nell). |
+| `gui/assets/cards/schellen-ober.gif` | Card face image for Bell Ober (Queen). |
+| `gui/assets/cards/schellen-sechs.gif` | Card face image for Bell 6. |
+| `gui/assets/cards/schellen-sieben.gif` | Card face image for Bell 7. |
+| `gui/assets/cards/schellen-under.gif` | Card face image for Bell Under (Jack). |
+| `gui/assets/cards/schilten-acht.gif` | Card face image for Shield 8. |
+| `gui/assets/cards/schilten-ass.gif` | Card face image for Shield Ace. |
+| `gui/assets/cards/schilten-banner.gif` | Card face image for Shield Banner (10). |
+| `gui/assets/cards/schilten-koenig.gif` | Card face image for Shield King. |
+| `gui/assets/cards/schilten-neun.gif` | Card face image for Shield 9 (Nell). |
+| `gui/assets/cards/schilten-ober.gif` | Card face image for Shield Ober (Queen). |
+| `gui/assets/cards/schilten-sechs.gif` | Card face image for Shield 6. |
+| `gui/assets/cards/schilten-sieben.gif` | Card face image for Shield 7. |
+| `gui/assets/cards/schilten-under.gif` | Card face image for Shield Under (Jack). |
+| `gui/assets/geschoben.jpg` | Status icon image indicating a pushed (geschoben) round. |
+| `gui/assets/jassteppich.jpg` | Green felt table carpet background texture. |
+| `gui/assets/table.jpg` | Table background image asset for the GUI. |
+| `gui/models.py` | Pure data models and visibility helpers for the PySchieber GUI. |
+| `gui/replay.py` | Replay loader and timeline for dataclass-based ``games.pickle`` files. |
+| `gui/session.py` | Thread-safe bridge between the worker game loop and the Tkinter GUI. |
 | `helpers/__init__.py` | No module docstring. |
 | `helpers/custom_wrappers.py` | No module docstring. |
 | `helpers/game_helper.py` | No module docstring. |
@@ -59,6 +113,7 @@
 | `player/greedy_player/__init__.py` | No module docstring. |
 | `player/greedy_player/greedy_player.py` | No module docstring. |
 | `player/greedy_player/trumpf_decision.py` | No module docstring. |
+| `player/gui_player.py` | Human player controlled through the GUI with console fallback. |
 | `player/random_player.py` | No module docstring. |
 | `player/rulebased_player/__init__.py` | No module docstring. |
 | `player/rulebased_player/helpers/__init__.py` | No module docstring. |

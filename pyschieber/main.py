@@ -5,8 +5,10 @@
 #########################################
 import logging
 
+from pyschieber.player.base_player import BasePlayer
 from pyschieber.player.challenge_player.challenge_player import ChallengePlayer
 from pyschieber.player.greedy_player.greedy_player import GreedyPlayer
+from pyschieber.player.gui_player import GuiPlayer
 from pyschieber.player.rulebased_player.rulebased_player import RuleBasedPlayer
 from pyschieber.player.treePlayer.treePlayer import TreePlayer
 from pyschieber.tournament import Tournament
@@ -22,6 +24,8 @@ Spielrunden = 100
 benchmark_bool = True
 weisen_bool = False
 counting_factor_bool = False
+gui_enabled = True
+gui_move_delay_ms = 400
 
 
 #########################################
@@ -55,7 +59,22 @@ def start_tournament(points: float) -> None:
     """
     tournament: Tournament = Tournament(point_limit=points)
     players = get_players()
-    [tournament.register_player(player) for player in players]
+    if gui_enabled:
+        from pyschieber.gui import run_gui_tournament
+
+        run_gui_tournament(
+            tournament,
+            players,
+            rounds=Spielrunden,
+            use_counting_factor=counting_factor_bool,
+            allow_weis=weisen_bool,
+            benchmark_enabled=benchmark_bool,
+            delay_ms=gui_move_delay_ms,
+        )
+        return
+
+    for player in players:
+        tournament.register_player(player)  # type: ignore[arg-type]
     tournament.play(
         use_counting_factor=counting_factor_bool,
         allow_weis=weisen_bool,
@@ -64,9 +83,9 @@ def start_tournament(points: float) -> None:
     )
 
 
-def get_players() -> list:
+def get_players() -> list[BasePlayer]:
     # Testing code
-    players1 = [
+    players1 = [  # noqa: F841
         TreePlayer(name="A"),
         TreePlayer(name="B"),
         TreePlayer(name="C"),
@@ -75,7 +94,7 @@ def get_players() -> list:
 
     # Basic validity Test
     # Team 1 = Challenge, Team 2 = Tree
-    players2 = [
+    players2 = [  # noqa: F841
         GreedyPlayer(name="GreedyA"),
         TreePlayer(name="TreeA"),
         GreedyPlayer(name="GreedyB"),
@@ -84,7 +103,7 @@ def get_players() -> list:
 
     """Performance test against strong opponent"""
     # # Team 1 = Challenge, Team 2 = Tree
-    players3 = [
+    players3 = [  # noqa: F841
         ChallengePlayer(name="ChallengeA"),
         TreePlayer(name="TreeA"),
         ChallengePlayer(name="ChallengeB"),
@@ -92,7 +111,7 @@ def get_players() -> list:
     ]
 
     # Team 1 = Tree, Team 2 = Challenge
-    players4 = [
+    players4 = [  # noqa: F841
         TreePlayer(name="TreeA"),
         ChallengePlayer(name="ChallengeA"),
         TreePlayer(name="TreeB"),
@@ -100,7 +119,7 @@ def get_players() -> list:
     ]
 
     """strong opponents only"""
-    players5 = [
+    players5 = [  # noqa: F841
         ChallengePlayer(name="AAA"),
         ChallengePlayer(name="BBB"),
         ChallengePlayer(name="CCC"),
@@ -108,28 +127,35 @@ def get_players() -> list:
     ]
 
     """Plausability Test"""
-    players6 = [
+    players6 = [  # noqa: F841
         ChallengePlayer(name="AAA"),
         GreedyPlayer(name="BBB"),
         ChallengePlayer(name="CCC"),
         GreedyPlayer(name="DDD"),
     ]
 
-    players7 = [
+    players7 = [  # noqa: F841
         ChallengePlayer(name="ChallengeA"),
         RuleBasedPlayer(name="RuleA"),
         ChallengePlayer(name="ChallengeB"),
         RuleBasedPlayer(name="RuleB"),
     ]
 
-    players8 = [
+    players8 = [  # noqa: F841
         TreePlayer(name="TreeA"),
-        RuleBasedPlayer(name="ChallengeA"),
+        ChallengePlayer(name="ChallengeA"),
         TreePlayer(name="TreeB"),
-        RuleBasedPlayer(name="ChallengeB"),
+        ChallengePlayer(name="ChallengeB"),
     ]
 
-    return players8
+    players9: list[BasePlayer] = [
+        GuiPlayer(name="Human", hint_player=TreePlayer(name="Hint")),
+        ChallengePlayer(name="ChallengeA"),
+        TreePlayer(name="Partner"),
+        ChallengePlayer(name="ChallengeB"),
+    ]
+
+    return players9
 
 
 def main() -> None:

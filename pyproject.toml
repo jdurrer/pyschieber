@@ -35,6 +35,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+gui = [
+    "Pillow",
+]
 dev = [
     "ruff",
     "mypy",
@@ -169,8 +172,10 @@ extra_checks = true
 # Handle missing type stubs for external libs
 [[tool.mypy.overrides]]
 module = [
+    "cpmpy.*",
     "numpy.*",
     "pandas.*",
     "matplotlib.*",
+    "PIL.*",
 ]
 ignore_missing_imports = true

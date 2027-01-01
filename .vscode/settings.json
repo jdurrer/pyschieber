@@ -3,6 +3,8 @@
     "python-envs.defaultEnvManager": "ms-python.python:system",
     "python.defaultInterpreterPath": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
     "python.terminal.activateEnvironment": true,
+    "files.autoSave": "afterDelay",
+    "files.autoSaveDelay": 1000,
     "json.schemas": [],
     "github.copilot.editor.enableAutoCompletions": false
 }

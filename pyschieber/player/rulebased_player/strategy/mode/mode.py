@@ -15,6 +15,14 @@ class Mode:
     def __init__(self, card_counter: CardCounter) -> None:
         self.card_counter = card_counter
 
+    def resolve_weak_suit(
+        self,
+        available_cards: list[Card],
+        weak_suit: list[Card] | None,
+    ) -> list[Card]:
+        """Return the inferred weak suit or all allowed cards as fallback."""
+        return weak_suit if weak_suit is not None else available_cards
+
     def is_suit_trumpf(self) -> bool:
         """Checks if the current trumpf is a suit-based trumpf.
 
@@ -41,7 +49,7 @@ class Mode:
 
     def get_card_to_play(
         self, available_cards: list[Card], state: Status, role: str
-    ) -> None | Card:
+    ) -> Card | None:
         """Selects the card to play according to the current mode's strategy.
 
         This function should be implemented by subclasses to determine which card to play based on the mode's logic.
@@ -85,7 +93,7 @@ class Mode:
         """
         return len(self.stronger_cards_remaining(card)) == 0
 
-    def get_current_bock(self, suit: Suit) -> None | Card:
+    def get_current_bock(self, suit: Suit) -> Card | None:
         raise NotImplementedError
 
     def cards_beating_current_stich(
@@ -111,10 +119,9 @@ class Mode:
             cards_beating_winner: list[Card] = self.stronger_cards_remaining(
                 current_stich_winner
             )
-            beating_cards: list[Card] = []
-            for card in available_cards:
-                if card in cards_beating_winner:
-                    beating_cards.append(card)
+            beating_cards: list[Card] = [
+                card for card in available_cards if card in cards_beating_winner
+            ]
         else:
             beating_cards = available_cards
         return sorted(
@@ -141,7 +148,7 @@ class Mode:
         stronger = [x for x in stronger if x not in table_cards]
         return len(stronger)
 
-    def create_rank_comparator(self, card1: Card, card2: Card):
+    def create_rank_comparator(self, card1: Card, card2: Card) -> object:
         """Creates a comparator for ranking two cards according to the current mode.
 
         This function should be implemented by subclasses to compare the rank of two cards based on the mode's rules.
@@ -169,7 +176,7 @@ class Mode:
         Returns:
             List[Suit]: A list of suits found in the available cards.
         """
-        cards_per_suit: list[tuple[int, list[Card]]] = split_cards_by_suit(
+        cards_per_suit: list[tuple[Suit, list[Card]]] = split_cards_by_suit(
             available_cards
         )
         return [x[0] for x in cards_per_suit if len(x[1]) > 0]
@@ -233,8 +240,10 @@ class Mode:
         Returns:
             None
         """
+        leader_id = self.card_counter.round_leader(state)
+        assert leader_id is not None
         for stronger_card in self.stronger_cards_remaining(
-            self.card_counter.current_stich[self.card_counter.round_leader(state)]
+            self.card_counter.current_stich[leader_id]
         ):
             if not self.is_trumpfcard(stronger_card):
                 self.add_flag(DoesntHaveCardFlag(stronger_card), player_id)

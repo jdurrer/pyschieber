@@ -4,7 +4,8 @@
 
 import logging
 import random
-from collections.abc import Generator
+from collections.abc import Callable, Generator, Sequence
+from dataclasses import dataclass
 from typing import (  # Required for Python < 3.9
     Literal,
     TypedDict,
@@ -38,14 +39,45 @@ logger = logging.getLogger(__name__)
 
 
 class StatusDict(TypedDict):
-    stiche: tuple[list[StichDict]]
+    stiche: list[StichDict]
     trumpf: Literal[
         "ROSE", "BELL", "ACORN", "SHIELD", "OBE_ABE", "UNDE_UFE", "SCHIEBEN"
     ]
-    geschoben: tuple[bool]
-    point_limit: tuple[float]
-    table: tuple[list[PlayedCardsDict]]
+    geschoben: bool
+    point_limit: float
+    table: list[PlayedCardsDict]
     teams: list[dict[str, int]]
+
+
+GameEventKind = Literal[
+    "game_started",
+    "trumpf_chosen",
+    "card_played",
+    "stich_over",
+    "game_over",
+    "tournament_over",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class GameEvent:
+    """Immutable snapshot emitted to an optional live-game observer."""
+
+    kind: GameEventKind
+    round_number: int
+    players: tuple[tuple[int, str], ...]
+    hands: tuple[tuple[Card, ...], ...]
+    table: tuple[tuple[int, Card], ...]
+    trumpf: Trumpf | None
+    geschoben: bool
+    scores: tuple[int, int]
+    stich_number: int
+    stich_winner_id: int | None = None
+    last_actor_id: int | None = None
+    last_card: Card | None = None
+
+
+GameObserver = Callable[[GameEvent], None]
 
 
 # ----------------------------
@@ -86,9 +118,15 @@ class Game:
         self.use_counting_factor = use_counting_factor
         self._serialized_stiche: list[StichDict] = []
         self._serialized_stiche_source: tuple[int, ...] = ()
+        self.illegal_move_count = 0
+        self.dealt_hands: tuple[tuple[Card, ...], ...] = ()
 
     def prepare_deck(
-        self, benchmark_enabled, benchmark_seed, start_player_index
+        self,
+        benchmark_enabled: bool,
+        benchmark_seed: int | float,
+        start_player_index: int,
+        deal: Sequence[Sequence[Card]] | None = None,
     ) -> None:
         """
         Prepares and shuffles the deck for the game, optionally using benchmarking mode for reproducibility.
@@ -99,11 +137,14 @@ class Game:
             benchmark_enabled (bool): If True, enables benchmarking mode for reproducible shuffling.
             benchmark_seed (float): Seed value for benchmarking mode.
             start_player_index (int): The index of the player to start dealing from.
+            deal (Sequence[Sequence[Card]], optional): Exact seat hands to deal.
 
         Returns:
             None
         """
-        if not benchmark_enabled:
+        if deal is not None:
+            self.dealer.deal_cards_from_hands(deal)
+        elif not benchmark_enabled:
             self.dealer.shuffle_cards()
             self.dealer.deal_cards()
         elif not (start_player_index % 2):
@@ -116,6 +157,7 @@ class Game:
             self.dealer.shuffle_cards()
             self.dealer.deal_cards_rotated()
             # self.dealer.show_deck()
+        self.dealt_hands = tuple(tuple(player.cards) for player in self.players)
 
     def is_winner(self, whole_rounds: bool) -> bool:
         """Überprüft, ob ein Team die benötigte Siegpunktzahl erreicht.
@@ -131,7 +173,7 @@ class Game:
             and not whole_rounds
         )
 
-    def check_for_matsch(self, matsch_counter) -> None:
+    def check_for_matsch(self, matsch_counter: np.ndarray) -> None:
         """
         Checks if a team has won all tricks in a round and awards bonus points accordingly.
 
@@ -158,7 +200,12 @@ class Game:
                 100 * counting_factor[self.trumpf] if self.use_counting_factor else 100
             )
 
-    def define_trumpf(self, start_player_index: int) -> None:
+    def define_trumpf(
+        self,
+        start_player_index: int,
+        observer: GameObserver | None = None,
+        round_number: int = 1,
+    ) -> None:
         """
         Determines and sets the trumpf for the current round, handling the 'schieben' (push) rule if selected.
 
@@ -166,6 +213,8 @@ class Game:
 
         Args:
             start_player_index (int): The index of the player who starts the trumpf selection.
+            observer (GameObserver | None, optional): Optional observer for live updates.
+            round_number (int, optional): 1-based round number for emitted events.
 
         Returns:
             None
@@ -175,9 +224,19 @@ class Game:
             geschoben=self.geschoben
         )
         chosen_trumpf: Trumpf = next(generator)
+        actor_index = start_player_index
         if chosen_trumpf == Trumpf.SCHIEBEN:
             self.geschoben = True
-            generator = self.players[(start_player_index + 2) % 4].choose_trumpf(
+            self._emit_event(
+                observer=observer,
+                kind="trumpf_chosen",
+                round_number=round_number,
+                stich_number=0,
+                last_actor_id=self._player_seat_id(start_player_index),
+                trumpf_override=Trumpf.SCHIEBEN,
+            )
+            actor_index = (start_player_index + 2) % 4
+            generator = self.players[actor_index].choose_trumpf(
                 geschoben=self.geschoben
             )
             chosen_trumpf = next(generator)
@@ -185,9 +244,65 @@ class Game:
                 is_allowed_trumpf = trumpf_allowed(
                     chosen_trumpf=chosen_trumpf, geschoben=self.geschoben
                 )
+                if not is_allowed_trumpf:
+                    self.illegal_move_count += 1
                 trumpf = generator.send(is_allowed_trumpf)
                 chosen_trumpf = chosen_trumpf if trumpf is None else trumpf
         self.trumpf = chosen_trumpf
+        self._emit_event(
+            observer=observer,
+            kind="trumpf_chosen",
+            round_number=round_number,
+            stich_number=0,
+            last_actor_id=self._player_seat_id(actor_index),
+        )
+
+    def _player_seat_id(self, index: int) -> int:
+        player_id = self.players[index].id
+        return index if player_id is None else player_id
+
+    def _emit_event(
+        self,
+        observer: GameObserver | None,
+        kind: GameEventKind,
+        round_number: int,
+        stich_number: int,
+        *,
+        stich_winner_id: int | None = None,
+        last_actor_id: int | None = None,
+        last_card: Card | None = None,
+        trumpf_override: Trumpf | None = None,
+    ) -> None:
+        if observer is None:
+            return
+        player_ids = {id(player): idx for idx, player in enumerate(self.players)}
+        players_snapshot = tuple(
+            (self._player_seat_id(idx), str(player.name))
+            for idx, player in enumerate(self.players)
+        )
+        hands_snapshot = tuple(tuple(player.cards) for player in self.players)
+        table_snapshot = tuple(
+            (
+                self._player_seat_id(player_ids[id(played_card.player)]),
+                played_card.card,
+            )
+            for played_card in self.cards_on_table
+        )
+        event = GameEvent(
+            kind=kind,
+            round_number=round_number,
+            players=players_snapshot,
+            hands=hands_snapshot,
+            table=table_snapshot,
+            trumpf=self.trumpf if trumpf_override is None else trumpf_override,
+            geschoben=self.geschoben,
+            scores=(self.teams[0].points, self.teams[1].points),
+            stich_number=stich_number,
+            stich_winner_id=stich_winner_id,
+            last_actor_id=last_actor_id,
+            last_card=last_card,
+        )
+        observer(event)
 
     def get_status(self) -> StatusDict:
         """
@@ -213,9 +328,10 @@ class Game:
         new_stiche = self.stiche[len(self._serialized_stiche) :]
         self._serialized_stiche.extend(stich_dict(stich) for stich in new_stiche)
         self._serialized_stiche_source = stiche_source
+        assert self.trumpf is not None
         return {
             "stiche": list(self._serialized_stiche),
-            "trumpf": self.trumpf.name,
+            "trumpf": self.trumpf.name,  # type: ignore[typeddict-item]
             "geschoben": self.geschoben,
             "point_limit": self.point_limit,
             "table": [
@@ -237,10 +353,15 @@ class Game:
         Returns:
             Card: The card that was played by the player.
         """
+        assert self.trumpf is not None
         cards: list[Card] = [played_card.card for played_card in table_cards]
         is_allowed_card: bool = False
-        generator: Generator[Card] = player.choose_card(state=self.get_status())
-        chosen_card: Card = next(generator)
+        generator: Generator[Card | None, bool, None] = player.choose_card(
+            state=self.get_status()
+        )
+        chosen_card_opt = next(generator)
+        assert chosen_card_opt is not None
+        chosen_card: Card = chosen_card_opt
         while not is_allowed_card:
             is_allowed_card = card_allowed(
                 table_cards=cards,
@@ -248,6 +369,8 @@ class Game:
                 hand_cards=player.cards,
                 trumpf=self.trumpf,
             )
+            if not is_allowed_card:
+                self.illegal_move_count += 1
             card = generator.send(is_allowed_card)
             chosen_card = chosen_card if card is None else card
         logger.info(f"Table: {player}:{chosen_card}")
@@ -255,7 +378,13 @@ class Game:
 
         return chosen_card
 
-    def play_stich(self, start_player_index: int) -> Stich:
+    def play_stich(
+        self,
+        start_player_index: int,
+        observer: GameObserver | None = None,
+        round_number: int = 1,
+        stich_number: int = 0,
+    ) -> Stich:
         """
         Plays a complete trick (stich) starting from the specified player index.
 
@@ -263,6 +392,9 @@ class Game:
 
         Args:
             start_player_index (int): The index of the player who starts the trick.
+            observer (GameObserver | None, optional): Optional observer for live updates.
+            round_number (int, optional): 1-based round number for emitted events.
+            stich_number (int, optional): 0-based trick index for emitted events.
 
         Returns:
             Stich: The completed trick with all played cards and the winner.
@@ -275,6 +407,14 @@ class Game:
         self.cards_on_table = [
             PlayedCard(player=self.players[start_player_index], card=first_card)
         ]
+        self._emit_event(
+            observer=observer,
+            kind="card_played",
+            round_number=round_number,
+            stich_number=stich_number,
+            last_actor_id=self._player_seat_id(start_player_index),
+            last_card=first_card,
+        )
         for i in get_player_index(start_index=start_player_index):
             current_player: TypedDictPlayer = self.players[i]
             card = self.play_card(
@@ -282,6 +422,14 @@ class Game:
             )
             self.move_made(current_player.id, card)
             self.cards_on_table.append(PlayedCard(player=current_player, card=card))
+            self._emit_event(
+                observer=observer,
+                kind="card_played",
+                round_number=round_number,
+                stich_number=stich_number,
+                last_actor_id=self._player_seat_id(i),
+                last_card=card,
+            )
         assert self.trumpf is not None
         stich: Stich = stich_rules[self.trumpf](played_cards=self.cards_on_table)
         return stich
@@ -310,9 +458,11 @@ class Game:
 
         Calls the stich_over method on each player, passing the current game status as state.
         """
-        [player.stich_over(state=self.get_status()) for player in self.players]
+        status = self.get_status()
+        for player in self.players:
+            player.stich_over(state=status)
 
-    def count_points(self, stich, last) -> None:
+    def count_points(self, stich: Stich, last: bool) -> None:
         """
         Calculates and adds points to the appropriate team for a completed trick.
 
@@ -343,6 +493,7 @@ class Game:
         Returns:
             None
         """
+        assert self.trumpf is not None
         points = count_stich(cards, self.trumpf, last=last)
         points = (
             points * counting_factor[self.trumpf]
@@ -357,7 +508,8 @@ class Game:
 
         Calls the reset_points method on each team to set their points back to zero.
         """
-        [team.reset_points() for team in self.teams]
+        for team in self.teams:
+            team.reset_points()
 
     def play(
         self,
@@ -365,7 +517,10 @@ class Game:
         whole_rounds: bool = False,
         allow_weis: bool = True,
         benchmark_enabled: bool = False,
-        benchmark_seed: float = 0,
+        benchmark_seed: int | float = 0,
+        deal: Sequence[Sequence[Card]] | None = None,
+        observer: GameObserver | None = None,
+        round_number: int = 1,
     ) -> bool:
         """
         Plays a full round of the game, handling deck preparation, trump selection, and stich rounds.
@@ -378,15 +533,36 @@ class Game:
             allow_weis (bool, optional): If True, allows 'Weis' declarations. Defaults to True.
             benchmark_enabled (bool, optional): If True, enables benchmarking mode for reproducible results. Defaults to False.
             benchmark_seed (float, optional): Seed value for benchmarking mode. Defaults to 0.
+            deal (Sequence[Sequence[Card]], optional): Exact seat hands to deal.
+            observer (GameObserver | None, optional): Optional observer for live updates.
+            round_number (int, optional): 1-based round number for emitted events.
 
         Returns:
             bool: True if a team wins during the round, False otherwise.
         """
+        logger.debug("Weis enabled: %s", allow_weis)
         # Deck mischen und Karten verteilen
-        self.prepare_deck(benchmark_enabled, benchmark_seed, start_player_index)
+        self.prepare_deck(
+            benchmark_enabled,
+            benchmark_seed,
+            start_player_index,
+            deal,
+        )
+        self._emit_event(
+            observer=observer,
+            kind="game_started",
+            round_number=round_number,
+            stich_number=0,
+            last_actor_id=self._player_seat_id(start_player_index),
+        )
 
         # Spieler auffordern, Trumpf zu bestimmen.
-        self.define_trumpf(start_player_index=start_player_index)
+        self.define_trumpf(
+            start_player_index=start_player_index,
+            observer=observer,
+            round_number=round_number,
+        )
+        assert self.trumpf is not None
         logger.info(f"Chosen Trumpf: {self.trumpf.name} \n")
 
         # Matsch zurücksetzen
@@ -394,19 +570,47 @@ class Game:
 
         # Spielrunde durchführen
         for i in range(9):
-            stich: Stich = self.play_stich(start_player_index)
+            stich: Stich = self.play_stich(
+                start_player_index,
+                observer=observer,
+                round_number=round_number,
+                stich_number=i,
+            )
             self.count_points(stich, last=(i == 8))
             logger.info(f"\nStich: {stich.player} \n")
             logger.info(f"{'-' * 180}{self.trumpf}\n")
             start_player_index = self.players.index(stich.player)
             self.stiche.append(stich)
             self.stich_over_information()
+            winner_id = self._player_seat_id(start_player_index)
+            assert stich.player.id is not None
             matsch_counter[0, stich.player.id % 2] += 1
+            self._emit_event(
+                observer=observer,
+                kind="stich_over",
+                round_number=round_number,
+                stich_number=i,
+                stich_winner_id=winner_id,
+            )
             if self.is_winner(whole_rounds):
+                self._emit_event(
+                    observer=observer,
+                    kind="game_over",
+                    round_number=round_number,
+                    stich_number=i,
+                    stich_winner_id=winner_id,
+                )
                 return True
 
         # Auf Matsch prüfen
         self.check_for_matsch(matsch_counter)
+        self._emit_event(
+            observer=observer,
+            kind="game_over",
+            round_number=round_number,
+            stich_number=8,
+            stich_winner_id=self._player_seat_id(start_player_index),
+        )
         return bool(self.is_winner(whole_rounds))
 
 

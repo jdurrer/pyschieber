@@ -14,6 +14,7 @@ Root files:
 
 | File | Description |
 |---|---|
+| `CONTEXT.md` | Shared domain vocabulary for the repository. |
 | `README.md` | Project overview, usage, and player extension documentation. |
 | `pyproject.toml` | Build metadata and tool configuration. |
 | `requirements.txt` | Runtime and environment dependencies. |

@@ -2,7 +2,7 @@ import logging
 import pickle
 import time
 
-from pyschieber.game import Game
+from pyschieber.game import Game, GameEvent, GameObserver
 from pyschieber.helpers.custom_wrappers import time_function
 from pyschieber.helpers.typed_dict import TypedDictPlayer
 from pyschieber.team import Team
@@ -23,7 +23,7 @@ class Tournament:
 
     def check_players(self) -> None:
         player_numbers: list[int] = []
-        for index, player in enumerate(self.players):
+        for index, _player in enumerate(self.players):
             player_numbers.append(index)
         if set(player_numbers) != {0, 1, 2, 3}:
             raise ValueError(
@@ -51,13 +51,14 @@ class Tournament:
         use_counting_factor: bool = True,
         allow_weis: bool = False,
         benchmark_enabled: bool = False,
+        observer: GameObserver | None = None,
     ) -> None:
         self.build_teams()
         logger.info(f"Tournament starts, the point limit is {self.point_limit}.")
         end: bool = False
         whole_rounds: bool = rounds > 0
         round_counter: int = 0
-        benchmark_seed = 0
+        benchmark_seed: float = 0
 
         while not end:
             benchmark_seed = set_benchmark_enabled(
@@ -78,6 +79,8 @@ class Tournament:
                 allow_weis=allow_weis,
                 benchmark_enabled=benchmark_enabled,
                 benchmark_seed=benchmark_seed,
+                observer=observer,
+                round_number=len(self.games),
             )
             logger.info(f"Round {len(self.games)} is over.")
             logger.info(
@@ -91,9 +94,30 @@ class Tournament:
             f" Team 0: {self.teams[0].points} vs {self.teams[1].points} Team 1.\n"
         )
         save_games(self.games)
+        if observer is not None:
+            last_game = self.games[-1] if self.games else None
+            observer(
+                GameEvent(
+                    kind="tournament_over",
+                    round_number=len(self.games),
+                    players=tuple(
+                        (
+                            idx if player.id is None else player.id,
+                            str(player.name),
+                        )
+                        for idx, player in enumerate(self.players)
+                    ),
+                    hands=((), (), (), ()),
+                    table=(),
+                    trumpf=last_game.trumpf if last_game is not None else None,
+                    geschoben=last_game.geschoben if last_game is not None else False,
+                    scores=(self.teams[0].points, self.teams[1].points),
+                    stich_number=len(last_game.stiche) if last_game is not None else 0,
+                )
+            )
         self.reset()
 
-    def get_status(self) -> dict:
+    def get_status(self) -> dict[str, object]:
         return {
             "games": [game.get_status() for game in self.games],
             "players": [player.get_dict() for player in self.players],
@@ -124,7 +148,7 @@ def set_benchmark_enabled(
         return 0
 
 
-def save_games(games: list[Game]):
+def save_games(games: list[Game]) -> None:
     """Creates a pickle of the played games to be analyzed in the gui.
 
     Args:

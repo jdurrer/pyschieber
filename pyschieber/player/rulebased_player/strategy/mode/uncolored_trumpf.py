@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from typing import TYPE_CHECKING
 
 # Type Annotation
 from pyschieber.card import Card, from_string_to_card
 from pyschieber.helpers.game_helper import split_cards_by_suit
 from pyschieber.player.rulebased_player.helpers.helperfunctions import flatten_matrix
-from pyschieber.player.rulebased_player.helpers.state_dict_to_dataclass import Status
-from pyschieber.player.rulebased_player.strategy.card_counter import CardCounter
 from pyschieber.player.rulebased_player.strategy.flags.flags import (
     DoesntHaveCardFlag,
     FailedToServeSuitFlag,
@@ -22,6 +21,12 @@ from pyschieber.player.rulebased_player.strategy.flags.flags import (
 # Dependencies
 from pyschieber.player.rulebased_player.strategy.mode.mode import Mode
 from pyschieber.suit import Suit
+
+if TYPE_CHECKING:
+    from pyschieber.player.rulebased_player.helpers.state_dict_to_dataclass import (
+        Status,
+    )
+    from pyschieber.player.rulebased_player.strategy.card_counter import CardCounter
 
 
 class UncoloredTrumpf(Mode):
@@ -54,24 +59,27 @@ class UncoloredTrumpf(Mode):
 
         Returns:
             Card or None: The value card to play, or None if not applicable.
-        """  # TODO: delete and instead use treesearch? Or good enough and resource efficient?
-        if len(state.table) != 0:
-            return None
-        opponents_beating_card: dict[Card, int] = {}
-        for suit, suit_cards in cards_by_suit:
-            for card in suit_cards:
-                stronger = self.stronger_cards_remaining(card)
-                if len(stronger) == 0:
-                    opponents_beating_card[card] = 0
-                else:
-                    d1 = self.card_counter.has_card_likelihood(
-                        self.card_counter.opponent_1_id, card, state
-                    )
-                    d2 = self.card_counter.has_card_likelihood(
-                        self.card_counter.opponent_2_id, card, state
-                    )
-                    opponents_beating_card[card] = d1 + ((1 - d1) * d2)
-        return min(opponents_beating_card, key=opponents_beating_card.get)
+        """
+        _ = (cards_by_suit, state)
+        return None
+        # # TODO: delete and instead use treesearch? Or good enough and resource efficient?
+        # if len(state.table) != 0:
+        #     return None
+        # opponents_beating_card: dict[Card, int] = {}
+        # for suit, suit_cards in cards_by_suit:
+        #     for card in suit_cards:
+        #         stronger = self.stronger_cards_remaining(card)
+        #         if len(stronger) == 0:
+        #             opponents_beating_card[card] = 0
+        #         else:
+        #             d1 = self.card_counter.has_card_likelihood(
+        #                 self.card_counter.opponent_1_id, card, state
+        #             )
+        #             d2 = self.card_counter.has_card_likelihood(
+        #                 self.card_counter.opponent_2_id, card, state
+        #             )
+        #             opponents_beating_card[card] = d1 + ((1 - d1) * d2)
+        # return min(opponents_beating_card, key=opponents_beating_card.get)
 
     def get_passing_card(
         self, cards_by_suit: list[tuple[Suit, list[Card]]], state: Status
@@ -144,7 +152,9 @@ class UncoloredTrumpf(Mode):
         cards_by_suit = split_cards_by_suit(available_cards)
 
         # If we already tossed a suit, toss the same suit.
-        tossed_suits = self.card_counter.get_tossed_suits_flags(self.card_counter.me.id)
+        my_id = self.card_counter.me.id
+        assert my_id is not None
+        tossed_suits = self.card_counter.get_tossed_suits_flags(my_id)
         for suit, suit_cards in cards_by_suit:
             if suit not in tossed_suits:
                 continue
@@ -167,7 +177,7 @@ class UncoloredTrumpf(Mode):
         return max(bd_suits, key=lambda item: item[1])[0] if bd_suits else None
 
     def can_make_all_stich(
-        self, cards_by_suit: list[tuple[Suit, list[Card]]], state
+        self, cards_by_suit: list[tuple[Suit, list[Card]]], state: Status
     ) -> bool:
         """Checks whether all relevant cards in the player's hand behave like bocks (pseudo-bocks).
 
@@ -188,7 +198,7 @@ class UncoloredTrumpf(Mode):
         # check if we can win stich.
         cards_by_suit_dict = dict(cards_by_suit)
         round_color = self.card_counter.get_round_color(state)
-        have_cards_of_round_color = bool(
+        have_cards_of_round_color = round_color is not None and bool(
             cards_by_suit_dict.get(round_color)
         )  # checks if key is present and list of cards non-empty.
 
@@ -199,7 +209,9 @@ class UncoloredTrumpf(Mode):
         # There are cards on the table and we do have the round color -> check if we can win stich.
         if round_color is not None and have_cards_of_round_color:
             current_bock = self.get_current_bock(round_color)
-            if current_bock not in dict(cards_by_suit).get(round_color):
+            if current_bock is None or current_bock not in cards_by_suit_dict.get(
+                round_color, []
+            ):
                 return False
             else:
                 handcards.remove(current_bock)
@@ -214,7 +226,7 @@ class UncoloredTrumpf(Mode):
         handcards_by_suit = split_cards_by_suit(handcards)
         for suit, suit_cards in handcards_by_suit:
             sorted_cards = self.sort_by_rank(suit_cards)
-            remaining = remaining_cards_by_suit.get(suit)
+            remaining = remaining_cards_by_suit.get(suit, [])
             remaining_sorted = self.sort_by_rank(remaining)
             for n, card in enumerate(sorted_cards):
                 if card != remaining_sorted[n]:
@@ -274,7 +286,8 @@ class UncoloredTrumpf(Mode):
         )
         my_cards_of_suit = [x[1] for x in my_cards_by_suit if x[0] == round_color]
         last_player_has_cards_of_suit_remaining: bool = (
-            self.card_counter.has_suit_likelihood(
+            round_color is not None
+            and self.card_counter.has_suit_likelihood(
                 self.card_counter.opponent_1_id, round_color, state
             )
             == 1
@@ -369,7 +382,9 @@ class UncoloredTrumpf(Mode):
         opponent_2_had_stich = self.card_counter.get_had_stich_flags(
             self.card_counter.opponent_2_id
         )
-        i_had_stich = self.card_counter.get_had_stich_flags(self.card_counter.me.id)
+        my_id = self.card_counter.me.id
+        assert my_id is not None
+        i_had_stich = self.card_counter.get_had_stich_flags(my_id)
 
         if opponent_1_had_stich or opponent_2_had_stich or i_had_stich:
             return None
@@ -424,7 +439,7 @@ class UncoloredTrumpf(Mode):
 
         # return card to play
         return self.sort_by_rank(
-            [x[1] for x in my_cards_by_suit if x[0] == round_color][0]
+            next(x[1] for x in my_cards_by_suit if x[0] == round_color)
         )[1]
 
     def rate_initial_suit_strength(self, cards_of_same_suit: list[Card]) -> int:
@@ -438,7 +453,15 @@ class UncoloredTrumpf(Mode):
         Returns:
             int: The calculated strength score for the suit.
         """
-        raise NotImplementedError
+        score = len(cards_of_same_suit)
+        best_remaining_rank = 14
+        for card in sorted(cards_of_same_suit, reverse=True):
+            if card.value == best_remaining_rank:
+                best_remaining_rank -= 1
+                score += 13
+            elif best_remaining_rank < 12:
+                score += 10
+        return score
 
     def are_missing_second_strongest_card(
         self, available_cards: list[Card]
@@ -454,7 +477,7 @@ class UncoloredTrumpf(Mode):
             Card or None: The strongest card of the identified suit, or None if no such suit is found.
         """
         candidates: dict[Card, int] = {}
-        for suit, suit_cards in sorted(
+        for _suit, suit_cards in sorted(
             split_cards_by_suit(available_cards), key=len, reverse=True
         ):
             suit_sorted = self.sort_by_rank(suit_cards)
@@ -467,9 +490,9 @@ class UncoloredTrumpf(Mode):
             if is_bock and is_third_bock:
                 candidates[suit_sorted[0]] = len(suit_sorted)
 
-        return max(candidates, key=candidates.get) if candidates else None
+        return max(candidates, key=lambda c: candidates[c]) if candidates else None
 
-    def evaluate_suit_strengths(self, available_cards) -> dict[Suit, int]:
+    def evaluate_suit_strengths(self, available_cards: list[Card]) -> dict[Suit, int]:
         """Evaluates and ranks the strength of each suit in the available cards.
 
         This function calculates a strength score for each suit based on the player's cards and returns a dictionary of suits sorted by strength in descending order.
@@ -589,7 +612,61 @@ class UncoloredTrumpf(Mode):
     def signal_passing_card(
         self, bocks: list[Card], cards_by_suit: dict[Suit, list[Card]], state: Status
     ) -> Card | None:
-        raise NotImplementedError
+        """Return a conservative bock signal or no signal for an empty candidate."""
+        del cards_by_suit, state
+        if not bocks:
+            return None
+        return max(bocks, key=lambda card: card.value)
+
+    def get_passing_suit_candidate(
+        self,
+        bocks: list[Card],
+        cards_by_suit: dict[Suit, list[Card]],
+        state: Status,
+        prefer_lower_card: bool,
+    ) -> Suit | None:
+        """Find a suit that is safe to signal to the partner."""
+        my_id = self.card_counter.me.id
+        assert my_id is not None
+        suit_angezogen_flags = self.card_counter.get_angezogen_flags(my_id)
+        partner_tossed_suits = self.card_counter.get_tossed_suits_flags(
+            self.card_counter.partner_id
+        )
+        partner_missing_suits = self.card_counter.get_failed_to_serve_suits_flags(
+            self.card_counter.partner_id
+        )
+        bocks_by_suit = dict(split_cards_by_suit(bocks))
+        candidates: dict[Suit, list[Card]] = {}
+
+        for suit in Suit:
+            suit_cards = cards_by_suit[suit]
+            has_bock = bocks_by_suit.get(suit) is not None
+            if not has_bock:
+                continue
+            if suit in suit_angezogen_flags:
+                continue
+            if suit in partner_missing_suits:
+                continue
+            if suit in partner_tossed_suits:
+                continue
+            if not 2 <= len(suit_cards) <= 3:
+                continue
+            if not any(self.bock_distance(card, state) == 0 for card in suit_cards):
+                continue
+            candidates[suit] = suit_cards
+
+        if not candidates:
+            return None
+
+        if prefer_lower_card:
+            return min(
+                candidates,
+                key=lambda suit: self.sort_by_rank(candidates[suit])[-1].value,
+            )
+        return max(
+            candidates,
+            key=lambda suit: self.sort_by_rank(candidates[suit])[-1].value,
+        )
 
     def get_card_to_play_first_player_not_first_round(
         self, available_cards: list[Card], state: Status
@@ -606,9 +683,9 @@ class UncoloredTrumpf(Mode):
             Card or None: The selected card to play, or None if no suitable card is found.
         """
         cards_by_suit = split_cards_by_suit(available_cards)
-        suit_angezogen_flags = self.card_counter.get_angezogen_flags(
-            self.card_counter.me.id
-        )
+        my_id = self.card_counter.me.id
+        assert my_id is not None
+        suit_angezogen_flags = self.card_counter.get_angezogen_flags(my_id)
         bocks = list(filter(lambda x: self.is_bock(x), available_cards))
 
         # We play our Wall of Cards but stop for a moment to signal our partner which card to hold.
@@ -786,7 +863,9 @@ class UncoloredTrumpf(Mode):
 
         # Any other case
         cards_by_suit = split_cards_by_suit(available_cards)
-        if not self.card_counter.had_stich_previously(self.card_counter.me.id):
+        my_id = self.card_counter.me.id
+        assert my_id is not None
+        if not self.card_counter.had_stich_previously(my_id):
             return self.get_stich_card_or_tossable(available_cards, state)
         if not self.want_stich(cards_by_suit, state):
             return self.get_tossable_card(available_cards, state)
@@ -900,7 +979,9 @@ class UncoloredTrumpf(Mode):
             return
 
         for suit in Suit:
-            self.add_flag(DoesntHaveCardFlag(self.get_current_bock(suit)), player_id)
+            bock = self.get_current_bock(suit)
+            if bock is not None:
+                self.add_flag(DoesntHaveCardFlag(bock), player_id)
         return
 
     def update_partner_first_player_flag_first_round(

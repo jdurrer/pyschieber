@@ -1,11 +1,13 @@
 from copy import deepcopy
 
-from benchmark.helpers.statistical_helper import run_statistics
+from benchmark.runner import BenchmarkConfig, run_benchmark, run_benchmark_pair
 from pyschieber.player.base_player import BasePlayer
 from pyschieber.player.challenge_player.challenge_player import ChallengePlayer
 from pyschieber.player.greedy_player.greedy_player import GreedyPlayer
 from pyschieber.player.random_player import RandomPlayer
+from pyschieber.player.rulebased_player.rulebased_player import RuleBasedPlayer
 from pyschieber.player.treePlayer.treePlayer import TreePlayer
+from pyschieber.team import Team
 
 
 def get_players() -> list[BasePlayer]:
@@ -18,6 +20,7 @@ def get_players() -> list[BasePlayer]:
         RandomPlayer(name="RandomPlayer"),
         GreedyPlayer(name="GreedyPlayer"),
         ChallengePlayer(name="ChallengePlayer"),
+        RuleBasedPlayer(name="RuleBasedPlayer"),
         TreePlayer(name="TreePlayer"),
     ]
 
@@ -58,14 +61,28 @@ def main() -> None:
     selected.append(select_player(objects))  # type: ignore
 
     # Show the final list
-    players = [
-        deepcopy(selected[0]),
-        deepcopy(selected[1]),
-        deepcopy(selected[0]),
-        deepcopy(selected[1]),
-    ]
-
-    run_statistics(players)
+    team_0 = Team(
+        players=[
+            deepcopy(selected[0]),  # type: ignore[list-item]
+            deepcopy(selected[0]),  # type: ignore[list-item]
+        ]
+    )
+    team_1 = Team(
+        players=[
+            deepcopy(selected[1]),  # type: ignore[list-item]
+            deepcopy(selected[1]),  # type: ignore[list-item]
+        ]
+    )
+    result = run_benchmark(
+        BenchmarkConfig(pair_count=100, seed_start=0),
+        lambda seed: run_benchmark_pair(seed, team_0, team_1),
+    )
+    print(f"Team 0 win rate: {result.team_0_win_rate:.1%}")
+    print(
+        f"Team 0 average point difference: {result.team_0_average_point_difference:.1f}"
+    )
+    print(f"Illegal moves: {result.illegal_move_count}")
+    print(f"Runtime: {result.runtime_seconds:.2f} seconds")
 
 
 if __name__ == "__main__":
