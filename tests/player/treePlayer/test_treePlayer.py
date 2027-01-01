@@ -1,5 +1,6 @@
 import pytest
 
+import pyschieber.player.treePlayer.treePlayer as tree_player_module
 from pyschieber.card import Card
 from pyschieber.game import StatusDict
 from pyschieber.player.random_player import RandomPlayer
@@ -60,6 +61,49 @@ def test_treeplayer_uses_first_allowed_card_above_threshold() -> None:
     choices = player.choose_card(state, max_remaining_handcards=4)
 
     assert next(choices) == Card(Suit.ROSE, 6)
+
+
+def test_treeplayer_uses_exact_world_count_for_search(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    player = TreePlayer(name="Tree")
+    search_card = Card(Suit.ROSE, 6)
+    captured: dict[str, int] = {}
+
+    class FakeSolver:
+        pass
+
+    class FakeISMCTS:
+        def __init__(
+            self,
+            _evaluator: object,
+            _simulations: int,
+            _informationset: object,
+            **kwargs: int,
+        ) -> None:
+            captured["max_world_samples"] = kwargs["max_world_samples"]
+
+        def get_policy(self, _state: object) -> list[tuple[Card, float]]:
+            return [(search_card, 1.0)]
+
+    monkeypatch.setattr(
+        tree_player_module,
+        "initialize_card_distribution",
+        lambda _player: FakeSolver(),
+    )
+    monkeypatch.setattr(
+        tree_player_module,
+        "calculate_world_count",
+        lambda _solver: 37,
+    )
+    monkeypatch.setattr(tree_player_module, "ISMCTSBot", FakeISMCTS)
+    monkeypatch.setattr(
+        tree_player_module, "rebuild_game", lambda _player, _status: object()
+    )
+
+    state = pytest.MonkeyPatch()
+    assert player.get_card_by_treesearch(state) == search_card
+    assert captured["max_world_samples"] == 37
 
 
 @pytest.mark.statistical

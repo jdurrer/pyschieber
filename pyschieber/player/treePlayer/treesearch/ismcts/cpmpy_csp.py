@@ -7,7 +7,7 @@ PyPI: https://pypi.org/project/cpmpy/
 
 from __future__ import annotations
 
-import math
+from functools import cache
 from typing import TYPE_CHECKING
 
 import cpmpy as cp
@@ -47,7 +47,6 @@ class CardDistributionSolver:
         self.possible_players_holding_card = possible_players_holding_card
         self.number_of_players = len(hand_card_lengths)
         self.number_of_cards = len(possible_players_holding_card)
-        self._hamming_distance: int = 1
         # The extra value represents cards that have already been played.
         self.cards: NDVarArray = cp.intvar(
             0, self.number_of_players, shape=self.number_of_cards
@@ -55,6 +54,10 @@ class CardDistributionSolver:
         self.model: cp.Model = cp.Model()
         self.solver: cp.SolverLookup = cp.SolverLookup.get("ortools", self.model)
         self._initialize_problem()
+        self._seen_solutions: set[tuple[int, ...]] = set()
+        self.world_count = calculate_world_count(self)
+        if self.world_count == 0:
+            raise ValueError("No feasible card distribution satisfies the constraints.")
 
     def _initialize_problem(self) -> None:
         """Set up the CSP variables and constraints for card distribution.
@@ -86,71 +89,78 @@ class CardDistributionSolver:
 
         self.solver = cp.SolverLookup.get("ortools", self.model)
 
-    def set_hamming_distance(self, distance: int) -> None:
-        """Set the hamming distance
+    def solve_iter(self) -> list[int]:
+        """Return the next unseen feasible card distribution.
 
-        Args:
-            distance (int): The minimum Hamming distance to enforce between the current solution and previously found solutions. This is used to encourage diversity in the generated card distributions.
-        """
-        self._hamming_distance = distance
-
-    def solve_iter(self, already_reset_solver: bool = False) -> list[int]:
-        """Search for a card distribution that is maximally different from sampled solutions.
-
-        This method first collects a limited number of feasible card distributions and
-        then optimizes for a new solution that maximizes the Hamming distance to these
-        sampled candidates.
-
-        Args:
-            hamming_distance_candidates: The number of candidate solutions to sample
-                before performing the diversity maximization.
+        Previously returned distributions are excluded from the solver model.
+        When every feasible distribution has been returned, an empty list is
+        returned.
 
         Returns:
-            A list representing the optimized card distribution if found, an empty list otherwise.
-            Example for four players (0-3) and 4 cards:
-            [0, 1, 2, 3] -> First card given to player 0, second card to player 1, etc.
+            One feasible card distribution, or an empty list when exhausted.
         """
-        candidates: list[list[int]] = []
-        while len(candidates) < self._hamming_distance and self.solver.solve():
-            candidates.append([int(value) for value in self.cards.value()])
+        if len(self._seen_solutions) >= self.world_count:
+            return []
 
-        assert candidates
+        while self.solver.solve():
+            solution = tuple(int(card.value()) for card in self.cards)
+            if solution not in self._seen_solutions:
+                self._seen_solutions.add(solution)
+                return list(solution)
 
-        self.solver.maximize(
-            cp.sum([cp.sum(self.cards != candidate) for candidate in candidates])
-        )
+            self.model += (
+                cp.sum(
+                    [
+                        card != value
+                        for card, value in zip(self.cards, solution, strict=True)
+                    ]
+                )
+                >= 1
+            )
+            self.solver = cp.SolverLookup.get("ortools", self.model)
 
-        if self.solver.solve():
-            return [int(card.value()) for card in self.cards]
-
-        if not already_reset_solver:
-            self._initialize_problem()  # Reset the model to its original state
-            return self.solve_iter(
-                already_reset_solver=True
-            )  # Retry the process recursively
-        raise ValueError(
-            "No solution found even after resetting the model. "
-            "Please check the constraints and input parameters."
-        )
+        return []
 
 
-def calculate_upper_world_boundary(csp: CardDistributionSolver) -> int:
-    """Calculate the maximum possible worlds (information states) as an upper bound.
-    Because CSPs become harder to solve for large problems and we cannot
-    cheaply compute the exact number of worlds, a conservative approach is taken.
-    This shall estimate the number of possible information states.
+def calculate_world_count(csp: CardDistributionSolver) -> int:
+    """Count exact feasible card distributions without generating them.
+
+    Cards without a candidate player are already played and consume no hand slot.
+    The remaining cards are assigned through four hand-count states.
 
     Args:
-        csp (CardDistributionSolver): CSP problem.
+        csp: Card distribution CSP.
 
     Returns:
-        int: upper bound of possible worlds.
+        The exact number of feasible card distributions.
     """
-    factors = list(map(sum, csp.possible_players_holding_card))
-    factors = [
-        1 if x == 0 else x for x in factors
-    ]  # Replace any zero factors with 1 to avoid multiplication by zero
-    return math.prod(factors)
+    targets = tuple(csp.hand_card_lengths)
+
+    @cache
+    def count(card_index: int, counts: tuple[int, ...]) -> int:
+        if card_index == csp.number_of_cards:
+            return int(counts == targets)
+
+        candidates = [
+            player_id
+            for player_id, allowed in enumerate(
+                csp.possible_players_holding_card[card_index]
+            )
+            if allowed
+        ]
+        if not candidates:
+            return count(card_index + 1, counts)
+
+        total = 0
+        for player_id in candidates:
+            if counts[player_id] >= targets[player_id]:
+                continue
+            next_counts = list(counts)
+            next_counts[player_id] += 1
+            total += count(card_index + 1, tuple(next_counts))
+        return total
+
+    return count(0, (0,) * csp.number_of_players)
 
 
 def main() -> None:  # sourcery skip: use-named-expression
@@ -167,7 +177,7 @@ def main() -> None:  # sourcery skip: use-named-expression
         card_to_player = dict(enumerate(solution))
         print(card_to_player)
 
-    print("Upper world boundary:", calculate_upper_world_boundary(solver))
+    print("World count:", calculate_world_count(solver))
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ from pyschieber.player.rulebased_player.helpers.state_dict_to_dataclass import (
 )
 from pyschieber.player.rulebased_player.rulebased_player import RuleBasedPlayer
 from pyschieber.player.treePlayer.treesearch.ismcts.cpmpy_csp import (
-    calculate_upper_world_boundary,
+    calculate_world_count,
 )
 from pyschieber.player.treePlayer.treesearch.ismcts.evaluator import (
     RandomRolloutEvaluator,
@@ -44,15 +44,12 @@ class TreePlayer(RuleBasedPlayer):
         """
         evaluator = RandomRolloutEvaluator()
         informationset = initialize_card_distribution(self)
-        upper_bound_informationset = min(
-            200, calculate_upper_world_boundary(informationset)
-        )
-        informationset.set_hamming_distance(int(200 / upper_bound_informationset))
+        world_count = calculate_world_count(informationset)
         ismcts = ISMCTSBot(
             evaluator,
             3500,
             informationset,
-            max_world_samples=upper_bound_informationset,
+            max_world_samples=world_count,
         )
         game_state = rebuild_game(self, status)
         policy = ismcts.get_policy(game_state)
