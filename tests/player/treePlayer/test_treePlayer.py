@@ -4,6 +4,7 @@ import pyschieber.player.treePlayer.treePlayer as tree_player_module
 from pyschieber.card import Card
 from pyschieber.game import StatusDict
 from pyschieber.player.random_player import RandomPlayer
+from pyschieber.player.rulebased_player.helpers.state_dict_to_dataclass import Status
 from pyschieber.player.treePlayer.treePlayer import TreePlayer
 from pyschieber.suit import Suit
 from tests.example.statistical_helper import run_statistics
@@ -101,7 +102,14 @@ def test_treeplayer_uses_exact_world_count_for_search(
         tree_player_module, "rebuild_game", lambda _player, _status: object()
     )
 
-    state = pytest.MonkeyPatch()
+    state = Status(
+        stiche=[],
+        trumpf="ROSE",
+        geschoben=False,
+        point_limit=1000.0,
+        table=[],
+        teams=[],
+    )
     assert player.get_card_by_treesearch(state) == search_card
     assert captured["max_world_samples"] == 37
 
