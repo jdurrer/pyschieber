@@ -9,7 +9,7 @@ from pyschieber.player.treePlayer.treesearch.helper import (
     flip_ones_and_zeros_in_list,
     list_of_cards_to_array,
 )
-from pyschieber.player.treePlayer.treesearch.ismcts.cpmpy_csp import (
+from pyschieber.player.treePlayer.treesearch.ismcts.card_distribution import (
     CardDistributionSolver,
 )
 

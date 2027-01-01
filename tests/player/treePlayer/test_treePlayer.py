@@ -64,12 +64,12 @@ def test_treeplayer_uses_first_allowed_card_above_threshold() -> None:
     assert next(choices) == Card(Suit.ROSE, 6)
 
 
-def test_treeplayer_uses_exact_world_count_for_search(
+def test_treeplayer_constructs_search_without_cached_world_count(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     player = TreePlayer(name="Tree")
     search_card = Card(Suit.ROSE, 6)
-    captured: dict[str, int] = {}
+    captured: dict[str, object] = {}
 
     class FakeSolver:
         pass
@@ -80,9 +80,9 @@ def test_treeplayer_uses_exact_world_count_for_search(
             _evaluator: object,
             _simulations: int,
             _informationset: object,
-            **kwargs: int,
+            **kwargs: object,
         ) -> None:
-            captured["max_world_samples"] = kwargs["max_world_samples"]
+            captured["kwargs"] = kwargs
 
         def get_policy(self, _state: object) -> list[tuple[Card, float]]:
             return [(search_card, 1.0)]
@@ -91,11 +91,6 @@ def test_treeplayer_uses_exact_world_count_for_search(
         tree_player_module,
         "initialize_card_distribution",
         lambda _player: FakeSolver(),
-    )
-    monkeypatch.setattr(
-        tree_player_module,
-        "calculate_world_count",
-        lambda _solver: 37,
     )
     monkeypatch.setattr(tree_player_module, "ISMCTSBot", FakeISMCTS)
     monkeypatch.setattr(
@@ -111,7 +106,7 @@ def test_treeplayer_uses_exact_world_count_for_search(
         teams=[],
     )
     assert player.get_card_by_treesearch(state) == search_card
-    assert captured["max_world_samples"] == 37
+    assert captured["kwargs"] == {}
 
 
 @pytest.mark.statistical

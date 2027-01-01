@@ -28,7 +28,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyschieber.card import Card
-from pyschieber.player.treePlayer.treesearch.ismcts.cpmpy_csp import (
+from pyschieber.player.treePlayer.treesearch.ismcts.card_distribution import (
     CardDistributionSolver,
 )
 from pyschieber.player.treePlayer.treesearch.ismcts.evaluator import Evaluator

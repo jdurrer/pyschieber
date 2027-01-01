@@ -14,10 +14,12 @@ does not consume a hand slot.
 Validation:
 
 - 7 focused CPMPy CSP tests pass.
-- 4 focused TreePlayer tests pass, including exact `max_world_samples` wiring.
+- 4 focused TreePlayer tests pass, including search construction without cached world counts.
 - The focused pair completed in 128.20 seconds.
 - Ruff and mypy pass for the changed implementation.
 
-`solve_iter()` tracks returned distributions and adds an exact-assignment
-disjunction after a duplicate, guaranteeing that each call returns a unique
-world until the exact count is exhausted.
+The runtime now replaces unique enumeration with exact, weighted
+card-to-player sampling in `card_distribution.py`. A completion-count table is
+built once in the solver constructor and reused for every sample. This removes
+the CPMpy/OR-Tools solve loop and yields exact uniform sampling for card domains
+and hand-size constraints.

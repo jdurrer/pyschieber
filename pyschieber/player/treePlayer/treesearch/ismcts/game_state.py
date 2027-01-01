@@ -13,7 +13,7 @@ if TYPE_CHECKING:
         Status,
     )
     from pyschieber.player.treePlayer.treePlayer import TreePlayer
-    from pyschieber.player.treePlayer.treesearch.ismcts.cpmpy_csp import (
+    from pyschieber.player.treePlayer.treesearch.ismcts.card_distribution import (
         CardDistributionSolver,
     )
 
@@ -104,7 +104,7 @@ class GameState(Game):
         Returns:
             Self: Modified GameState with new card distribution.
         """
-        card_distribution = informationset.solve_iter()
+        card_distribution = informationset.sample()
         for id in range(4):
             hand_cards: list[int] = [1 if x == id else 0 for x in card_distribution]
             self.players[id].cards = array_to_list_of_cards(hand_cards)

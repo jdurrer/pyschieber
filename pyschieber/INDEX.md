@@ -145,12 +145,11 @@
 | `player/treePlayer/treesearch/alphabeta/treesearch.py` | Alpha Beta Tree Search |
 | `player/treePlayer/treesearch/helper.py` | No module docstring. |
 | `player/treePlayer/treesearch/ismcts/__init__.py` | No module docstring. |
-| `player/treePlayer/treesearch/ismcts/cpmpy_csp.py` | CARD DISTRIBUTION Constraint Satisfaction Problem (CSP) USING CPMPY |
+| `player/treePlayer/treesearch/ismcts/card_distribution.py` | Uniform sampling for possible opponent card distributions. |
 | `player/treePlayer/treesearch/ismcts/evaluator.py` | No module docstring. |
 | `player/treePlayer/treesearch/ismcts/game_state.py` | No module docstring. |
 | `player/treePlayer/treesearch/ismcts/informationset.py` | No module docstring. |
 | `player/treePlayer/treesearch/ismcts/ismcts.py` | An implementation of Information Set Monte Carlo Tree Search (IS-MCTS). |
-| `player/treePlayer/treesearch/ismcts/simple_csp.py` | CARD DISTRIBUTION Constaint Satisfactio Problem (CSP) USING PYTHON-CONSTRAINT2 |
 | `player/treePlayer/treesearch/search_player.py` | No module docstring. |
 | `player/treePlayer/treesearch/transpositiontable/transpositionTable.py` | No module docstring. |
 | `player/treePlayer/treesearch/transpositiontable/transpositionTable_old.py` | No module docstring. |

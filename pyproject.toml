@@ -25,11 +25,9 @@ classifiers = [
     "Topic :: Games/Entertainment",
 ]
 dependencies = [
-    "cpmpy",
     "h5py",
     "jsonpickle",
     "numpy",
-    "python-constraint2",
     "tqdm",
     "websockets",
 ]
@@ -172,7 +170,6 @@ extra_checks = true
 # Handle missing type stubs for external libs
 [[tool.mypy.overrides]]
 module = [
-    "cpmpy.*",
     "numpy.*",
     "pandas.*",
     "matplotlib.*",

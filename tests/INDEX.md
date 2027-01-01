@@ -49,12 +49,11 @@
 | `player/treePlayer/pytest.ini` | Pytest configuration for tree-player tests. |
 | `player/treePlayer/test_treePlayer.py` | No module docstring. |
 | `player/treePlayer/treesearch/__init__.py` | No module docstring. |
-| `player/treePlayer/treesearch/ismcts/test_cpmpy_csp.py` | No module docstring. |
+| `player/treePlayer/treesearch/ismcts/test_card_distribution.py` | No module docstring. |
 | `player/treePlayer/treesearch/ismcts/test_evaluator.py` | No module docstring. |
 | `player/treePlayer/treesearch/ismcts/test_game_state.py` | No module docstring. |
 | `player/treePlayer/treesearch/ismcts/test_informationset.py` | No module docstring. |
 | `player/treePlayer/treesearch/ismcts/test_ismcts.py` | No module docstring. |
-| `player/treePlayer/treesearch/ismcts/test_simple_csp.py` | No module docstring. |
 | `player/treePlayer/treesearch/test_helper.py` | No module docstring. |
 | `player/treePlayer/treesearch/test_search_player.py` | No module docstring. |
 | `pytest.ini` | Pytest configuration defining the repository’s test markers. |

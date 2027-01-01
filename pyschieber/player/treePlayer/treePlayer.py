@@ -10,9 +10,6 @@ from pyschieber.player.rulebased_player.helpers.state_dict_to_dataclass import (
     translate_get_status_to_dataclass,
 )
 from pyschieber.player.rulebased_player.rulebased_player import RuleBasedPlayer
-from pyschieber.player.treePlayer.treesearch.ismcts.cpmpy_csp import (
-    calculate_world_count,
-)
 from pyschieber.player.treePlayer.treesearch.ismcts.evaluator import (
     RandomRolloutEvaluator,
 )
@@ -44,12 +41,10 @@ class TreePlayer(RuleBasedPlayer):
         """
         evaluator = RandomRolloutEvaluator()
         informationset = initialize_card_distribution(self)
-        world_count = calculate_world_count(informationset)
         ismcts = ISMCTSBot(
             evaluator,
             3500,
             informationset,
-            max_world_samples=world_count,
         )
         game_state = rebuild_game(self, status)
         policy = ismcts.get_policy(game_state)
