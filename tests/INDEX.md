@@ -45,7 +45,6 @@
 | `player/rulebased_player/test_rulebased_player.py` | No module docstring. |
 | `player/test_base_player.py` | No module docstring. |
 | `player/test_random_player.py` | No module docstring. |
-| `player/treePlayer/.testmondata` | Testmon cache used to select tests affected by recent tree-player changes. |
 | `player/treePlayer/__init__.py` | No module docstring. |
 | `player/treePlayer/pytest.ini` | Pytest configuration for tree-player tests. |
 | `player/treePlayer/test_treePlayer.py` | No module docstring. |

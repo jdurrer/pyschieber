@@ -13,6 +13,7 @@ Use this spoke to compound non-trivial work into durable project context.
 |---|---|---|---|
 | decisions/copilot-workflow-hooks.md | decision | accepted | Use Copilot instructions and workspace hooks for the project workflow. |
 | measurements/ismcts-optimization.md | measurement | observed | Measure IS-MCTS runtime and seeded action sequence before and after optimization. |
+| measurements/ismcts-root-parallelization.md | measurement | observed | Measure the serial and process-worker fixed-world IS-MCTS implementation. |
 | measurements/rule-based-player-baseline.md | measurement | observed | Measure the rule-based player's fixed-seed paired baseline against ChallengePlayer and GreedyPlayer. |
 | measurements/rule-based-player-conflict-001.md | measurement | observed | Compare current Jack-plus-one-trump handling against an always-lead-Jack variant. |
 | measurements/rule-based-player-conflict-002.md | measurement | observed | Compare the current second-highest-trump lead at three trumps against a lead-Ace-at-three variant. |

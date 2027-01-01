@@ -21,6 +21,7 @@ https://ieeexplore.ieee.org/document/6203567
 
 import copy
 import enum
+from concurrent.futures import ProcessPoolExecutor
 from typing import Any
 
 import numpy as np
@@ -73,6 +74,24 @@ class ChildSelectionPolicy(enum.Enum):
 
     UCT = 1
     PUCT = 2
+
+
+def _run_fixed_world_policy(
+    bot: "ISMCTSBot",
+    world: GameState,
+    budget: int,
+    seed: int,
+) -> list[tuple[Card, float]]:
+    """Run one fixed-world IS-MCTS policy in a worker process."""
+    worker_bot = copy.deepcopy(bot)
+    worker_bot._root_worlds = None
+    worker_bot._world_workers = 1
+    worker_bot._max_simulations = budget
+    worker_bot._random_state = np.random.RandomState(seed)
+    if hasattr(worker_bot._evaluator, "_random_state"):
+        worker_bot._evaluator._random_state = np.random.RandomState(seed)
+    worker_bot.reset()
+    return worker_bot.run_search(world, fixed_world=True)
 
 
 class ChildInfo:
@@ -142,6 +161,8 @@ class ISMCTSBot:
         final_policy_type: How to derive the final action policy from the tree.
         allow_inconsistent_action_sets: Whether to tolerate differing legal action sets across determinizations.
         child_selection_policy: The strategy used to score and select child actions during search.
+        root_worlds: Optional fixed determinizations and posterior probabilities.
+        world_workers: Maximum number of CPU processes used for fixed worlds.
 
     Adapted from the C++ implementation.
     """
@@ -158,8 +179,12 @@ class ISMCTSBot:
         allow_inconsistent_action_sets: bool = False,
         child_selection_policy: ChildSelectionPolicy = ChildSelectionPolicy.UCT,
         use_string: bool = False,
+        root_worlds: list[tuple[float, GameState]] | None = None,
+        world_workers: int = 1,
     ) -> None:
 
+        if world_workers < 1:
+            raise ValueError("world_workers must be at least 1.")
         self._evaluator = evaluator
         self._uct_c = uct_c
         self._max_simulations = max_simulations
@@ -175,6 +200,8 @@ class ISMCTSBot:
         self._child_selection_policy = child_selection_policy
         self.informationset = informationset
         self._use_string = use_string
+        self._root_worlds = root_worlds
+        self._world_workers = world_workers
 
     def random_number(self) -> float:
         """Generate a single random floating-point number from the internal RNG.
@@ -715,7 +742,11 @@ class ISMCTSBot:
         node.child_info[chosen_action].return_sum += returns[current_player]
         return returns
 
-    def run_search(self, state: GameState) -> list[tuple[Card, float]]:
+    def run_search(
+        self,
+        state: GameState,
+        fixed_world: bool = False,
+    ) -> list[tuple[Card, float]]:
         """Run multiple IS-MCTS simulations from the given state and derive an action policy.
 
         This method repeatedly samples root determinizations, calls
@@ -725,6 +756,8 @@ class ISMCTSBot:
         Args:
             state (GameState): The imperfect-information game state for which
                 an IS-MCTS-based action policy is computed.
+            fixed_world: Reuse the supplied state as the determinizated root
+                instead of resampling hidden cards.
 
         Returns:
             list[tuple[Card, float]]: A list of (action, probability) pairs
@@ -743,7 +776,9 @@ class ISMCTSBot:
         root_infostate_key = self.get_state_key(state)
 
         for _ in range(self._max_simulations):
-            sampled_root_state = self.sample_root_state(state)
+            sampled_root_state = (
+                state.clone() if fixed_world else self.sample_root_state(state)
+            )
             assert root_infostate_key == self.get_state_key(sampled_root_state)
             assert sampled_root_state
             assert sampled_root_state is not state
@@ -794,6 +829,90 @@ class ISMCTSBot:
         """
         if state.is_chance_node():
             raise ValueError("State is a chance node, cannot compute policy.")
+        if self._root_worlds is not None:
+            probabilities = [probability for probability, _ in self._root_worlds]
+            if any(probability < 0.0 for probability in probabilities):
+                raise ValueError("World probabilities must not be negative.")
+            probability_sum = sum(probabilities)
+            if probability_sum <= 0.0:
+                raise ValueError("World probabilities must have a positive sum.")
+
+            exact_budgets = [
+                probability / probability_sum * self._max_simulations
+                for probability in probabilities
+            ]
+            budgets = [int(exact_budget) for exact_budget in exact_budgets]
+            remaining = self._max_simulations - sum(budgets)
+            remainder_order = sorted(
+                range(len(exact_budgets)),
+                key=lambda index: (
+                    -(exact_budgets[index] - budgets[index]),
+                    index,
+                ),
+            )
+            for index in remainder_order[:remaining]:
+                budgets[index] += 1
+
+            weighted_policy: dict[Card, float] = {}
+            active_worlds = [
+                (probability, world, budget)
+                for (probability, world), budget in zip(
+                    self._root_worlds,
+                    budgets,
+                    strict=True,
+                )
+                if budget > 0
+            ]
+            if not active_worlds:
+                return []
+
+            if self._world_workers == 1:
+                original_max_simulations = self._max_simulations
+                try:
+                    world_policies = []
+                    for probability, world, budget in active_worlds:
+                        self._max_simulations = budget
+                        world_policy = self.run_search(world, fixed_world=True)
+                        world_policies.append((probability, world_policy))
+                finally:
+                    self._max_simulations = original_max_simulations
+            else:
+                seeds = [
+                    int(self._random_state.randint(0, 2**31)) for _ in active_worlds
+                ]
+                with ProcessPoolExecutor(
+                    max_workers=min(self._world_workers, len(active_worlds))
+                ) as executor:
+                    policies = executor.map(
+                        _run_fixed_world_policy,
+                        [self] * len(active_worlds),
+                        [world for _, world, _ in active_worlds],
+                        [budget for _, _, budget in active_worlds],
+                        seeds,
+                    )
+                    world_policies = [
+                        (probability, policy)
+                        for (probability, _, _), policy in zip(
+                            active_worlds,
+                            policies,
+                            strict=True,
+                        )
+                    ]
+
+            for probability, world_policy in world_policies:
+                weight = probability / probability_sum
+                for action, action_probability in world_policy:
+                    weighted_policy[action] = (
+                        weighted_policy.get(action, 0.0) + weight * action_probability
+                    )
+
+            policy_sum = sum(weighted_policy.values())
+            if policy_sum <= 0.0:
+                return []
+            return [
+                (action, action_probability / policy_sum)
+                for action, action_probability in weighted_policy.items()
+            ]
         return self.run_search(state)
 
     def step_with_policy(

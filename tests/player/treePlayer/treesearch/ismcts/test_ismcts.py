@@ -388,6 +388,65 @@ def test_get_policy_and_step_raise_on_chance_node() -> None:
         bot.step(state)
 
 
+def test_get_policy_supports_multiple_process_workers() -> None:
+    a1 = Card(Suit.BELL, 7)
+    a2 = Card(Suit.ROSE, 8)
+    world_one = DummyGameState(info_state_id=1, legal_actions=[a1, a2])
+    world_two = DummyGameState(info_state_id=2, legal_actions=[a1, a2])
+    state = DummyGameState(legal_actions=[a1, a2])
+
+    bot = make_bot(
+        evaluator=DummyEvaluator(),
+        max_simulations=4,
+        random_state=np.random.RandomState(0),
+        root_worlds=[(0.5, world_one), (0.5, world_two)],
+        world_workers=2,
+    )
+
+    policy = dict(bot.get_policy(state))
+    assert sum(policy.values()) == pytest.approx(1.0)
+    assert set(policy) == {a1, a2}
+
+
+def test_get_policy_aggregates_fixed_world_policies_by_probability(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    a1 = Card(Suit.BELL, 7)
+    a2 = Card(Suit.ROSE, 8)
+    state = DummyGameState(legal_actions=[a1, a2])
+    world_one = DummyGameState(info_state_id=1, legal_actions=[a1, a2])
+    world_two = DummyGameState(info_state_id=2, legal_actions=[a1, a2])
+
+    bot = make_bot(
+        evaluator=DummyEvaluator(),
+        max_simulations=4,
+        random_state=np.random.RandomState(0),
+        root_worlds=[(0.25, world_one), (0.75, world_two)],
+    )
+    policies = {
+        world_one: [(a1, 0.75), (a2, 0.25)],
+        world_two: [(a1, 0.25), (a2, 0.75)],
+    }
+    budgets: list[tuple[object, bool, int]] = []
+
+    def run_fixed_world(
+        world: DummyGameState,
+        fixed_world: bool = False,
+    ) -> list[tuple[Card, float]]:
+        budgets.append((world, fixed_world, bot._max_simulations))
+        return policies[world]
+
+    monkeypatch.setattr(bot, "run_search", run_fixed_world)
+
+    policy = dict(bot.get_policy(state))
+    assert policy[a1] == pytest.approx(0.375)
+    assert policy[a2] == pytest.approx(0.625)
+    assert budgets == [
+        (world_one, True, 1),
+        (world_two, True, 3),
+    ]
+
+
 def test_step_with_policy_returns_policy_and_sampled_action() -> None:
     a1 = Card(Suit.BELL, 7)
     a2 = Card(Suit.ROSE, 8)

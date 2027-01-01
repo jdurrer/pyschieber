@@ -4,6 +4,7 @@
 |---|---|
 | `adr/0001-multi-agent-guardrails-and-checkpoint-workflow.md` | ADR documenting multi-agent guardrails, branch isolation, and checkpoint workflow. |
 | `adr/0002-gui-worker-thread-and-observer-hook.md` | Decision record for running Tkinter on the main thread with a worker-thread game loop and optional observer hook. |
+| `adr/0003-ismcts-root-parallelization.md` | Decision record for fixed-world CPU root parallelization with probability-weighted policy aggregation. |
 | `agents/domain.md` | Rules for consuming domain context and architecture decision records. |
 | `agents/issue-tracker.md` | GitHub Issues workflow used by the engineering skills. |
 | `agents/triage-labels.md` | Mapping from canonical triage roles to repository labels. |
