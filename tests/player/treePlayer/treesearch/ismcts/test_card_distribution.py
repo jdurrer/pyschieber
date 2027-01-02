@@ -34,9 +34,13 @@ def test_sample_is_uniform_for_a_two_world_case() -> None:
         random_state=np.random.RandomState(19),
     )
 
-    world_counts = dict.fromkeys(((0, 1), (1, 0)), 0)
+    world_counts: dict[tuple[int, int], int] = dict.fromkeys(
+        ((0, 1), (1, 0)),
+        0,
+    )
     for _ in range(6000):
-        assignment = tuple(solver.sample())
+        sample = solver.sample()
+        assignment = (sample[0], sample[1])
         world_counts[assignment] += 1
 
     assert set(world_counts) == {(0, 1), (1, 0)}
